@@ -12,7 +12,11 @@ import SwiftUI
     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
 
   init(hub: Hub) {
-    panel.contentView = NSHostingView(rootView: Content(hub: hub))
+    let content = NSHostingView(rootView: Content(hub: hub))
+    panel.contentView = content
+    // Renders the empty toast now: rendered for the first time with a toast in it, the panel would
+    // show that toast with no transition.
+    content.layoutSubtreeIfNeeded()
     panel.level = .floating
     panel.isOpaque = false
     panel.backgroundColor = .clear

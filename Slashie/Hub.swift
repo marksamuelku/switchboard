@@ -262,20 +262,23 @@ final class Hub {
     let wasFloating = self.toast?.id == toast.id && self.toast?.floats == true
     var toast = toast
     toast.floats = toastFloats(floatingToast)
-    self.toast = toast
-    if !toast.floats {
+    guard toast.floats else {
+      self.toast = toast
       // After the toast's fade out of the panel, unless it floats again meanwhile.
       Task {
         try? await Task.sleep(for: .seconds(0.2))
         if self.toast?.floats != true { floatingToast?.hide() }
       }
-    } else if !wasFloating {
-      // Not again while it floats: the panel goes to the main screen, which changes as the opened
-      // apps come forward.
-      let floatingToast = floatingToast ?? FloatingToast(hub: self)
-      self.floatingToast = floatingToast
-      floatingToast.show()
+      return
     }
+    // Made before the toast is set: a panel that first renders with the toast already in it shows
+    // the toast with no transition.
+    let floatingToast = floatingToast ?? FloatingToast(hub: self)
+    self.floatingToast = floatingToast
+    self.toast = toast
+    // Not again while it floats: the panel goes to the main screen, which changes as the opened
+    // apps come forward.
+    if !wasFloating { floatingToast.show() }
   }
 
   /// Selects the workspace `offset` rows away in the sidebar; past either end the selection stays.

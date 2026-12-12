@@ -32,6 +32,8 @@ final class Hub {
   /// Why each item didn't open, from the last workspace opened.
   var openFailures: [Item.ID: String] = [:]
   var toast: OpenToast?
+  /// Made the first time a toast floats.
+  @ObservationIgnored private var floatingToast: FloatingToast?
   /// The workspace opened last since launch; the menu bar popover marks it.
   var activeWorkspace: Workspace.ID?
   let hotkeys = GlobalHotkeys()
@@ -57,6 +59,9 @@ final class Hub {
     let apps: Set<Item.ID>
     let tabs: Set<Item.ID>
     var failed: Set<Item.ID> = []
+    /// Shown at the bottom-right of the screen instead of in the hub, whose window wasn't visible
+    /// when the workspace opened.
+    var floats = false
 
     var openingApps: Int { apps.subtracting(failed).count }
     var openingTabs: Int { tabs.subtracting(failed).count }
@@ -207,11 +212,30 @@ final class Hub {
       workspace,
       installed: Set(ChromiumBrowser.allCases.filter(\.isInstalled)),
       browsers: ChromiumBrowser.detectInstalled())
-    let toast = OpenToast(
+    var toast = OpenToast(
       workspace: workspace.name,
       apps: Set(workspace.apps.map(\.item).filter(\.isEnabled).map(\.id)),
       tabs: Set(workspace.tabs.map(\.item).filter(\.isEnabled).map(\.id)))
+    // Closed, minimised, hidden, on another Space or covered by other windows: a toast in it would
+    // go unseen.
+    toast.floats =
+      NSApp.windows.first { $0.identifier?.rawValue == "hub" }?.occlusionState.contains(.visible)
+      != true
     self.toast = toast
+    if toast.floats {
+      let floatingToast = floatingToast ?? FloatingToast(hub: self)
+      self.floatingToast = floatingToast
+      floatingToast.show()
+    }
+    // Here, not in a view: with the hub window closed no view is left to dismiss it.
+    Task {
+      try? await Task.sleep(for: .seconds(3))
+      guard self.toast?.id == toast.id else { return }
+      self.toast = nil
+      // After the toast's exit transition, unless another toast showed meanwhile.
+      try? await Task.sleep(for: .seconds(0.2))
+      if self.toast == nil { floatingToast?.hide() }
+    }
     activeWorkspace = workspace.id
     openFailures = [:]
     plan.run { item, message in

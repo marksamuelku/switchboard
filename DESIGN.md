@@ -203,7 +203,9 @@ icon from the system, not a symbol.
 - **Quick switcher:** a floating panel, search field on top, grouped results, ↑↓ / ↵ / esc
   footer.
 - **Toast:** bottom-right, inverse surface, for "Opening …" feedback; it disappears after about
-  3 s.
+  3 s. When the hub window isn't visible (closed, minimised, hidden, on another Space or covered
+  by other windows), it shows 24 pt in from the bottom-right of the screen instead, in a panel
+  that takes neither focus nor clicks.
 - **Permission helper:** shown when Slashie sends the person to System Settings for a
   permission they grant by adding it to a list (Full Disk Access, Accessibility). A borderless
   panel (352 pt wide, `neutral-bg`, 1 px `outline-variant` border, `xl` radius) 24 pt right of

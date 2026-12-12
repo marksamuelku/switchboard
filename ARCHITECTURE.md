@@ -21,7 +21,7 @@ that adds one moves it from planned to real.
 |---|---|---|
 | App | `Slashie/` | the app entry and every screen |
 | Workspace store | `Slashie/WorkspaceStore.swift`, `Slashie/Workspace.swift` | the workspace model and the JSON file it is saved to |
-| Hub | `Slashie/Hub.swift`, `Slashie/HubView.swift`, `Slashie/WorkspaceEditor.swift`, `Slashie/BrowserProfileCard.swift` and the sheets | the one window: sidebar, editor, the inspector's browser profile card, selection, the menu bar commands and the "Opening …" toast |
+| Hub | `Slashie/Hub.swift`, `Slashie/HubView.swift`, `Slashie/WorkspaceEditor.swift`, `Slashie/BrowserProfileCard.swift`, `Slashie/FloatingToast.swift` and the sheets | the one window: sidebar, editor, the inspector's browser profile card, selection, the menu bar commands and the "Opening …" toast, which shows in a panel at the screen's bottom-right when the window isn't visible |
 | Launcher | `Slashie/Launcher.swift` | the launch plan (what opens, with which arguments, in which profile, and what can't) as plain data, and running it |
 | Design tokens | `Slashie/Assets.xcassets`, `Slashie/Tokens.swift` | `DESIGN.md`'s colours (one colour set per token, light and dark) and type sizes |
 | Profile detection | `Slashie/BrowserProfiles.swift` | finding installed Chromium browsers (Chrome, Brave, Edge) and reading their profiles |
@@ -85,8 +85,10 @@ new window: a Chromium browser is launched as a new instance with `--profile-dir
 `--new-window`, which hands them to the running browser; Safari gets an Apple Events script
 (`docs/decisions/0005-opening-tabs-in-a-profile.md`). An item that can't open (app gone,
 browser not installed, profile gone or unconfirmable, Automation refused) is marked with the
-reason in the editor until the next open, and the toast counts it. The menu bar popover's Open
-and a workspace's hotkey run the same open, and mark that workspace active until another opens.
+reason in the editor until the next open, and the toast counts it. With the hub window not
+visible, the toast shows in a non-activating panel at the screen's bottom-right. The menu bar
+popover's Open and a workspace's hotkey run the same open, and mark that workspace active until
+another opens.
 
 Hotkeys: at launch, and after every add, delete and rebind, each workspace's combo is registered
 with Carbon as exclusive, which needs no permission. A combo another app registered exclusively

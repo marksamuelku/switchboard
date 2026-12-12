@@ -277,8 +277,12 @@ private struct GeneralSettings: View {
   }
 
   private func readLaunchAtLogin() {
-    launchesAtLogin = SMAppService.mainApp.status == .enabled
-    launchAtLoginProblem = nil
+    let status = SMAppService.mainApp.status
+    launchesAtLogin = status == .enabled
+    // Registered, but turned off in Login Items: only the person can turn it on there.
+    launchAtLoginProblem =
+      status == .requiresApproval
+      ? "Turn Slashie on in System Settings › General › Login Items to launch it at login." : nil
   }
 
   private func setLaunchesAtLogin(_ isOn: Bool) {
@@ -289,11 +293,6 @@ private struct GeneralSettings: View {
         try SMAppService.mainApp.unregister()
       }
       readLaunchAtLogin()
-      // Registered, but turned off in Login Items: only the person can turn it on there.
-      if isOn, SMAppService.mainApp.status == .requiresApproval {
-        launchAtLoginProblem =
-          "Turn Slashie on in System Settings › General › Login Items to launch it at login."
-      }
     } catch {
       readLaunchAtLogin()
       launchAtLoginProblem =

@@ -29,6 +29,12 @@ struct WorkspaceTests {
     )
   }
 
+  @Test func `a name saved with a line break still clashes on one line`() {
+    let saved = Workspace(name: "Foo\nBar", icon: "house")
+    #expect(
+      Workspace.validatedName("foo bar", excluding: nil, among: [saved]) == .failure(.duplicate))
+  }
+
   @Test(arguments: [
     ("example.com/board", "https://example.com/board"),
     (" http://example.com ", "http://example.com"),

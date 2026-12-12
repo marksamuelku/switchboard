@@ -72,7 +72,7 @@ struct Workspace: Codable, Identifiable, Hashable {
       })
     else { return .failure(.empty) }
     let clashes = existing.contains {
-      $0.id != id && $0.name.compare(trimmed, options: .caseInsensitive) == .orderedSame
+      $0.id != id && $0.name.oneLine.compare(trimmed, options: .caseInsensitive) == .orderedSame
     }
     return clashes ? .failure(.duplicate) : .success(trimmed)
   }

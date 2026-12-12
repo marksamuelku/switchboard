@@ -169,7 +169,7 @@ The release workflow:
   password, and Sparkle's private EdDSA key. The public EdDSA key goes in `SUPublicEDKey`.
 
 The cask lives in `marksamuelku/homebrew-tap`. This spike created it; its tree holds only a
-README, and its history keeps the spike's three cask commits. The cask strips quarantine with the
+README, and its history keeps the spike's cask commits. The cask strips quarantine with the
 `postflight_steps` `run` step above. `brew upgrade` then keeps the app approved, and Sparkle's
 updates arrive unquarantined. Install instructions use the full name,
 `brew install --cask marksamuelku/tap/slashie`, which also trusts the cask.

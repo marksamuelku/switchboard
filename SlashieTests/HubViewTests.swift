@@ -68,8 +68,9 @@ private struct Canvas {
       (0..<height).allSatisfy { y in
         let (a, b) = (pixels[y * width + x], other.pixels[y * width + x])
         // Two renders of the same toast differ by a level of antialiasing here and there.
-        return (0..<4).allSatisfy {
-          abs(Int(a >> ($0 * 8) & 0xff) - Int(b >> ($0 * 8) & 0xff)) <= 8
+        return [0, 8, 16, 24].allSatisfy { (shift: UInt32) in
+          let difference: Int = Int((a >> shift) & 0xff) - Int((b >> shift) & 0xff)
+          return abs(difference) <= 8
         }
       }
     }.count

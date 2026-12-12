@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The "Opening …" toast at the bottom-right of the screen, for a workspace opened while the hub
-/// window isn't visible. A non-activating panel, so the app the person is in keeps focus.
+/// window isn't in view. A non-activating panel, so the app the person is in keeps focus.
 @MainActor final class FloatingToast {
   // Fixed, with the toast pinned to its bottom-right corner: failures arrive after it shows and
   // widen it, and a panel resized to fit would grow off the screen's right edge.

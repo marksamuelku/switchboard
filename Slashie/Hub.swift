@@ -59,7 +59,7 @@ final class Hub {
     let apps: Set<Item.ID>
     let tabs: Set<Item.ID>
     var failed: Set<Item.ID> = []
-    /// Shown at the bottom-right of the screen instead of in the hub, whose window wasn't visible
+    /// Shown at the bottom-right of the screen instead of in the hub, whose window wasn't in view
     /// when the workspace opened.
     var floats = false
 

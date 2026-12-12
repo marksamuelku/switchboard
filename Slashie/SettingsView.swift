@@ -244,9 +244,10 @@ private struct GeneralSettings: View {
               .foregroundStyle(Color(.onSurfaceVariant))
           }
           Spacer()
+          // A closure, not the method: CI's Swift 6.3.3 crashes in IRGen on the method reference.
           Toggle(
             "Launch Slashie at Login",
-            isOn: Binding(get: { launchesAtLogin }, set: setLaunchesAtLogin)
+            isOn: Binding(get: { launchesAtLogin }, set: { setLaunchesAtLogin($0) })
           )
           .toggleStyle(.switch)
           .tint(Color(.primary))

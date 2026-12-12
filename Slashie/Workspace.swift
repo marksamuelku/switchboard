@@ -54,7 +54,8 @@ struct Workspace: Codable, Identifiable, Hashable {
   }
 
   /// The name on one line and trimmed, or the message to show under the field. A name with
-  /// nothing visible (only bidi marks or zero-width spaces, say) counts as empty.
+  /// nothing visible (only bidi marks, zero-width spaces or a blank braille cell, say) counts as
+  /// empty.
   static func validatedName(
     _ name: String, excluding id: Workspace.ID?, among existing: [Workspace]
   ) -> Result<String, NameError> {
@@ -63,6 +64,9 @@ struct Workspace: Codable, Identifiable, Hashable {
       trimmed.unicodeScalars.contains(where: {
         !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint
           && $0.properties.generalCategory != .control
+          // Not default-ignorable, yet drawn blank: the interlinear annotation marks and the
+          // blank braille cell. Other format characters (U+0600, U+13430) draw a glyph.
+          && !(0xFFF9...0xFFFB).contains($0.value) && $0.value != 0x2800
       })
     else { return .failure(.empty) }
     let clashes = existing.contains {
@@ -275,7 +279,7 @@ extension Item.Kind: Codable {
 extension String {
   /// Each run of line or paragraph breaks and the spaces or tabs around it made one space, and
   /// the ends trimmed: a break would split the line it shows on, and ends a bidi isolate.
-  fileprivate var oneLine: String {
+  var oneLine: String {
     // Split and trim, not a regex: a regex retries from every space in a long run (quadratic),
     // and it matches a space with a combining mark as one space, which drops the mark.
     split(whereSeparator: \.isNewline)

@@ -18,6 +18,8 @@ struct WorkspaceTests {
     ("\u{2068} \u{2069}", nil, .failure(.empty)),
     ("\u{200B}\n\u{7}", nil, .failure(.empty)),
     ("\u{2068}Initech\u{2069}", nil, .success("\u{2068}Initech\u{2069}")),
+    ("\u{FFF9}\u{2800}", nil, .failure(.empty)),
+    ("\u{0600}", nil, .success("\u{0600}")),
   ])
   func `name validation`(
     name: String, editing: Workspace.ID?, expected: Result<String, Workspace.NameError>

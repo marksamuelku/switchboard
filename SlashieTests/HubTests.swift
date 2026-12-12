@@ -100,6 +100,15 @@ import Testing
     #expect(hub.nameError == .duplicate)
   }
 
+  @Test func `a refused name with a line break stays in the name field on one line`() {
+    hub.nameDraft = "\tACME \r\n"
+
+    hub.commitName()
+
+    #expect(hub.nameDraft == "ACME")
+    #expect(hub.nameError == .duplicate)
+  }
+
   @Test func `reverting a refused name restores the stored name and lets the selection move`()
     throws
   {

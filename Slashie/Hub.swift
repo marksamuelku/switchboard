@@ -7,15 +7,14 @@ final class Hub {
   /// Changing it saves the typed name of the workspace being left.
   var selection: Workspace.ID? {
     willSet { commitName() }
-    didSet {
-      nameDraft = selectedWorkspace?.name ?? ""
-      isNameRefused = false
-    }
+    didSet { nameDraft = selectedWorkspace?.name ?? "" }
   }
   /// The selected workspace's name as typed in the editor. It lives here, not in the editor, so
   /// every action that reads the workspace (duplicate, selecting another) saves it first.
-  var nameDraft: String
-  /// The last save of `nameDraft` was refused. Editing the name field clears it.
+  var nameDraft: String {
+    didSet { isNameRefused = false }
+  }
+  /// The last save of `nameDraft` was refused. Changing `nameDraft` clears it.
   var isNameRefused = false
   /// Re-checked against the current list, so the error goes once the clashing workspace does.
   var nameError: Workspace.NameError? {
@@ -123,6 +122,9 @@ final class Hub {
       nameDraft = name
       return true
     case .failure:
+      // The field shows only a draft's first line, so the error would seem to refuse that line.
+      nameDraft = nameDraft.oneLine
+      // Last: the line above clears it.
       isNameRefused = true
       return false
     }
@@ -145,7 +147,6 @@ final class Hub {
 
   func revertName() {
     nameDraft = selectedWorkspace?.name ?? ""
-    isNameRefused = false
   }
 
   /// Does nothing while the name field holds a refused name, so the typed text and its error stay.

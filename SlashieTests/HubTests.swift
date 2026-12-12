@@ -224,6 +224,22 @@ import Testing
     #expect(hub.selectedWorkspace?.name == "Hooli")
   }
 
+  @Test func `deleting a group asks first only when it has items`() throws {
+    hub.addGroup()
+    hub.addGroup()
+    let groups = try #require(hub.selectedWorkspace?.groups)
+    hub.binding(for: try #require(hub.selectedWorkspace)).wrappedValue.add(
+      [Item(kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes")))],
+      to: groups[1].id)
+
+    hub.requestGroupDeletion(groups[2])
+    hub.requestGroupDeletion(try #require(hub.selectedWorkspace?.groups[1]))
+
+    #expect(hub.selectedWorkspace?.groups.map(\.name) == ["Main", "Group 2"])
+    #expect(hub.pendingGroupDeletion?.id == groups[1].id)
+    #expect(hub.groupNameToFocus == groups[2].id)
+  }
+
   @Test(arguments: [
     ([], "Opening \u{2068}*Draft* Plan_v2 [beta]\u{2069} · 1 app, 2 tabs"),
     (["tab"], "Opening \u{2068}*Draft* Plan_v2 [beta]\u{2069} · 1 app, 1 tab · 1 item failed"),

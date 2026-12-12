@@ -27,9 +27,15 @@ final class Hub {
     return error
   }
   var isCreatingWorkspace = false
-  var isAddingTab = false
+  /// The group the tab sheet adds to; nil while the sheet is closed.
+  var addingTabTo: LaunchGroup.ID?
   var editingApp: Item?
   var pendingDeletion: Workspace?
+  /// The group "Delete Group…" asks about.
+  var pendingGroupDeletion: LaunchGroup?
+  /// The group whose name field the editor focuses next: a new group's, or one picked to rename
+  /// from a menu.
+  var groupNameToFocus: LaunchGroup.ID?
   /// Why each item didn't open, from the last workspace opened.
   var openFailures: [Item.ID: String] = [:]
   var toast: OpenToast?
@@ -113,7 +119,8 @@ final class Hub {
   /// A sheet or the delete confirmation is up. The menu bar commands stay enabled behind it, and
   /// one fired there would act on the window behind or pop its sheet up once this one closes.
   var isPresenting: Bool {
-    isCreatingWorkspace || isAddingTab || editingApp != nil || pendingDeletion != nil
+    isCreatingWorkspace || addingTabTo != nil || editingApp != nil || pendingDeletion != nil
+      || pendingGroupDeletion != nil
   }
 
   /// The menu bar's commands on the selected workspace can run.
@@ -203,12 +210,39 @@ final class Hub {
     add(current.duplicated(among: store.workspaces))
   }
 
-  /// Adds the apps chosen in the Applications panel to the selected workspace.
-  func addApps() {
+  private func updateSelection(_ change: (inout Workspace) -> Void) {
     guard let index = store.workspaces.firstIndex(where: { $0.id == selection }) else { return }
-    store.workspaces[index].groups[0].items += AppItem.chooseFromApplications(
-      excluding: store.workspaces[index].apps.map(\.app)
-    ).map { Item(kind: .app($0)) }
+    change(&store.workspaces[index])
+  }
+
+  /// Adds the apps chosen in the Applications panel to a group of the selected workspace.
+  func addApps(to group: LaunchGroup.ID) {
+    updateSelection { workspace in
+      let apps = AppItem.chooseFromApplications(excluding: workspace.apps.map(\.app))
+      workspace.add(apps.map { Item(kind: .app($0)) }, to: group)
+    }
+  }
+
+  /// Adds a group at the end of the selected workspace and asks the editor to focus its name.
+  func addGroup() {
+    updateSelection { groupNameToFocus = $0.addGroup() }
+  }
+
+  func moveGroup(_ id: LaunchGroup.ID, by offset: Int) {
+    updateSelection { $0.moveGroup(id, by: offset) }
+  }
+
+  /// Asks before deleting a group with items; an empty one goes at once.
+  func requestGroupDeletion(_ group: LaunchGroup) {
+    if group.items.isEmpty {
+      deleteGroup(group.id)
+    } else {
+      pendingGroupDeletion = group
+    }
+  }
+
+  func deleteGroup(_ id: LaunchGroup.ID) {
+    updateSelection { $0.deleteGroup(id) }
   }
 
   func revertName() {

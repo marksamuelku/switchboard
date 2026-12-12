@@ -241,6 +241,34 @@ import Testing
     #expect(String(toast.message.characters) == expected)
   }
 
+  @Test
+  func `a failure counted after the hub's toast corner is covered moves the toast to the panel`()
+    throws
+  {
+    // The corner reads as covered once a toast shows: the open's first check finds it in view, and
+    // the check for its planned failure finds it covered.
+    var opened: Hub?
+    var shown: Hub.OpenToast?
+    let hub = Hub(
+      store: WorkspaceStore(
+        fileURL: FileManager.default.temporaryDirectory
+          .appending(path: UUID().uuidString).appending(path: "workspaces.json")),
+      toastFloats: { _ in
+        shown = opened?.toast
+        return shown != nil
+      })
+    opened = hub
+    let gone = Item(kind: .app(AppItem(url: URL(filePath: "/nowhere/Gone.app"), name: "Gone")))
+    hub.add(Workspace(name: "Acme", icon: "briefcase", items: [gone]))
+
+    hub.open(try #require(hub.selectedWorkspace))
+
+    #expect(shown?.floats == false)
+    #expect(hub.toast?.id == shown?.id)
+    #expect(hub.toast?.floats == true)
+    #expect(hub.toast?.failed.count == 1)
+  }
+
   @Test func `new workspaces take ⌃⌥⌘1 to ⌃⌥⌘9 in order, and the tenth none`() {
     for number in 4...10 { hub.add(Workspace(name: "Workspace \(number)", icon: "briefcase")) }
 

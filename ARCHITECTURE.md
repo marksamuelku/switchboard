@@ -11,8 +11,8 @@ docs/decisions/, not here.
 
 One native macOS app (SwiftUI, with AppKit where SwiftUI falls short), built from `project.yml`
 by XcodeGen. Today it is the hub window, where workspaces are created, edited, saved and opened,
-a Settings window that lists browser profiles and the workspaces using each and sets the
-hotkeys, a menu bar popover, and a global hotkey per workspace. The parts listed as planned don't exist yet; a PR
+a Settings window that lists browser profiles and the workspaces using each, turns launch at
+login on and off through `SMAppService` (read from the system, not stored) and sets the hotkeys, a menu bar popover, and a global hotkey per workspace. The parts listed as planned don't exist yet; a PR
 that adds one moves it from planned to real.
 
 ## Parts

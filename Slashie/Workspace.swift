@@ -53,12 +53,18 @@ struct Workspace: Codable, Identifiable, Hashable {
     return copy
   }
 
-  /// The trimmed name, or the message to show under the field.
+  /// The name on one line and trimmed, or the message to show under the field. A name with
+  /// nothing visible (only bidi marks or zero-width spaces, say) counts as empty.
   static func validatedName(
     _ name: String, excluding id: Workspace.ID?, among existing: [Workspace]
   ) -> Result<String, NameError> {
-    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty { return .failure(.empty) }
+    let trimmed = name.oneLine
+    guard
+      trimmed.unicodeScalars.contains(where: {
+        !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint
+          && $0.properties.generalCategory != .control
+      })
+    else { return .failure(.empty) }
     let clashes = existing.contains {
       $0.id != id && $0.name.compare(trimmed, options: .caseInsensitive) == .orderedSame
     }
@@ -132,12 +138,7 @@ struct TabItem: Codable, Hashable {
   /// The title on one line, each run of line breaks and the spaces or tabs around it made one
   /// space, so the tab row shows all of it; the site's address when nothing but whitespace is left.
   static func validatedTitle(_ text: String, for url: URL) -> String {
-    // Split and trim, not a regex: a regex retries from every space in a long run (quadratic),
-    // and it matches a space with a combining mark as one space, which drops the mark.
-    let title = text.split(whereSeparator: \.isNewline)
-      .map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { !$0.isEmpty }
-      .joined(separator: " ")
+    let title = text.oneLine
     return title.isEmpty ? url.displayName : title
   }
 
@@ -268,5 +269,18 @@ extension Item.Kind: Codable {
       try container.encode("tab", forKey: .type)
       try container.encode(tab, forKey: .tab)
     }
+  }
+}
+
+extension String {
+  /// Each run of line or paragraph breaks and the spaces or tabs around it made one space, and
+  /// the ends trimmed: a break would split the line it shows on, and ends a bidi isolate.
+  fileprivate var oneLine: String {
+    // Split and trim, not a regex: a regex retries from every space in a long run (quadratic),
+    // and it matches a space with a combining mark as one space, which drops the mark.
+    split(whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+      .joined(separator: " ")
   }
 }

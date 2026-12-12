@@ -13,6 +13,11 @@ struct WorkspaceTests {
     (" Acme ", globex.id, .failure(.duplicate)),
     ("ACME", acme.id, .success("ACME")),
     (" Initech ", nil, .success("Initech")),
+    ("שלום\u{2029}עולם 9", nil, .success("שלום עולם 9")),
+    ("Init \u{2028}\r\n\u{0085} ech", nil, .success("Init ech")),
+    ("\u{2068} \u{2069}", nil, .failure(.empty)),
+    ("\u{200B}\n\u{7}", nil, .failure(.empty)),
+    ("\u{2068}Initech\u{2069}", nil, .success("\u{2068}Initech\u{2069}")),
   ])
   func `name validation`(
     name: String, editing: Workspace.ID?, expected: Result<String, Workspace.NameError>

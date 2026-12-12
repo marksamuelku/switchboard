@@ -80,6 +80,11 @@ struct WorkspaceTests {
     #expect(TabItem.validatedTitle(text, for: url) == expected)
   }
 
+  @Test func `blank tab title drops an http scheme`() throws {
+    let url = try #require(TabItem.validatedURL("http://example.com"))
+    #expect(TabItem.validatedTitle("", for: url) == "example.com")
+  }
+
   @Test(arguments: [
     ("dup.example.com", "dup.example.com", true),
     ("dup.example.com/", "dup.example.com", true),

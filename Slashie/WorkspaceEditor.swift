@@ -126,13 +126,22 @@ struct WorkspaceEditor: View {
 
   private func groupHeader(_ group: LaunchGroup) -> some View {
     HStack(alignment: .firstTextBaseline, spacing: 8) {
-      TextField("Group Name", text: groupNameBinding(group.id))
-        .textFieldStyle(.plain)
+      // As wide as the name, so the count follows it; a hidden Text sizes it, since a field's
+      // own ideal width ignores its text. The Text truncates where the pane runs out, and the
+      // field scrolls its text inside that width.
+      Text(group.name.isEmpty ? "Group Name" : group.name)
         .font(.titleLg)
-        .foregroundStyle(Color(.neutralText))
-        .focused($focusedGroup, equals: group.id)
-        .onSubmit(hub.commitGroupNames)
-        .fixedSize()
+        .lineLimit(1)
+        .padding(.trailing, 4)
+        .hidden()
+        .overlay {
+          TextField("Group Name", text: groupNameBinding(group.id))
+            .textFieldStyle(.plain)
+            .font(.titleLg)
+            .foregroundStyle(Color(.neutralText))
+            .focused($focusedGroup, equals: group.id)
+            .onSubmit(hub.commitGroupNames)
+        }
       Group {
         if group.items.isEmpty {
           Text("No items")
@@ -142,6 +151,7 @@ struct WorkspaceEditor: View {
       }
       .font(.monoSm)
       .foregroundStyle(Color(.onSurfaceVariant))
+      .fixedSize()
       Spacer()
     }
     .padding(.top, group.id == workspace.groups.first?.id ? 8 : 24)

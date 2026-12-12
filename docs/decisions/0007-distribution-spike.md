@@ -14,6 +14,13 @@ an embedded Sparkle framework and versions 0.0.1 to 0.0.3. Versions on the machi
 158.0.4370.61. The browsers ran with throwaway user data directories. Brave isn't installed:
 it is the same Chromium code, unverified.
 
+The checks that need a click (Gatekeeper's dialogs, the Accessibility and Automation grants) ran
+with the maintainer at the keyboard, on a fresh certificate and a fresh install. They ran as one
+chain: 0.0.1 installed from the public tap without the quarantine step, opened with "Open
+Anyway" and granted both permissions; `brew upgrade` to 0.0.2; a Sparkle update to 0.0.3. The app
+logged `AXIsProcessTrusted()` and its Finder Automation status at every launch, the latter checked
+without asking, so a lost grant shows as a refusal instead of a new prompt.
+
 ### 1. Stable self-signed signing
 
 The certificate is RSA 2048 with the code-signing extended key usage, valid for ten years. It was
@@ -32,9 +39,8 @@ timestamps it.
   `com.apple.security.cs.disable-library-validation` entitlement fixes it.
 - An Xcode build signed ad-hoc carries `com.apple.security.get-task-allow`. Re-signing with an
   explicit entitlements file drops it.
-- An Accessibility grant made to 0.0.1, checked after replacing it with 0.0.2: not checked.
-  macOS records a grant against the app's designated requirement, which 0.0.2 satisfies, so the
-  grant should hold.
+- An Accessibility grant and a Finder Automation grant made to 0.0.1 held in 0.0.2, installed by
+  `brew upgrade`, and in 0.0.3, installed by Sparkle. Neither version asked again.
 
 ### 2. Homebrew tap
 
@@ -73,9 +79,38 @@ same results.
 - `brew upgrade` carries approval forward when the signature matches. 0.0.1 with no quarantine
   attribute upgraded to 0.0.2 with `01c1`: Homebrew set the user-approved bit, because 0.0.2
   satisfies 0.0.1's designated requirement. 0.0.1 quarantined and never approved upgraded to
-  0.0.2 still at `0181`, so Gatekeeper checks it on its next open. From Homebrew's source, not run:
-  an old app the user approved with "Open Anyway" carries forward like an unquarantined one.
-- What Gatekeeper shows on first open, and what "Open Anyway" asks: not checked.
+  0.0.2 still at `0181`, so Gatekeeper checks it on its next open. 0.0.1 approved with "Open
+  Anyway" (`01c1`) upgraded to 0.0.2 at `01c1`, and 0.0.2 opened from Finder with no dialog.
+- Opening a quarantined install from Finder shows this dialog, with the buttons **Move to Trash**
+  and **Done** and a help button. Nothing in it opens the app.
+
+  > **“SlashieSpike.app” Not Opened**
+  >
+  > Apple could not verify “SlashieSpike.app” is free of malware that may harm your Mac or
+  > compromise your privacy.
+
+- System Settings > Privacy & Security > Security then shows this line, with an **Open Anyway**
+  button. It appeared only after the dialog was dismissed with Done and System Settings
+  reopened.
+
+  > “SlashieSpike.app” was blocked to protect your Mac.
+  >
+  > Apple could not verify “SlashieSpike.app” is free of malware that may harm your Mac or
+  > compromise your privacy.
+
+- **Open Anyway** asks for Touch ID or the password, then shows this dialog. Its default button is
+  **Move to Trash**; the others are **Open Anyway** and **Done**.
+
+  > **Open “SlashieSpike.app”?**
+  >
+  > Apple is not able to verify that it is free from malware that could harm your Mac or
+  > compromise your privacy. Don’t open this unless you are certain it is from a trustworthy
+  > source.
+
+  Choosing Open Anyway opens the app from `/Applications`, not a translocated copy, and sets the
+  attribute to `01c1`.
+- The real app, installed from the public tap with the `postflight_steps` step, arrived with no
+  quarantine attribute and no warning, and opened with no dialog.
 
 ### 3. Sparkle 2 on a self-signed app
 
@@ -89,8 +124,10 @@ The key was made with `generate_keys --account slashie-spike`, and the appcast w
 - Sparkle's helpers (`Installer.xpc`, `Downloader.xpc`, `Autoupdate`, `Updater.app`) were
   re-signed with the certificate, inside out, before the framework and then the app, all with
   `-o runtime`.
-- Whether grants and Gatekeeper approval survive an update of an installed, approved app: not
-  checked.
+- On the installed, approved app: 0.0.2 opened from Finder found 0.0.3, installed it and
+  relaunched within two seconds, with no dialog. 0.0.3 kept both grants. Sparkle's copy has no
+  quarantine attribute at all, where 0.0.2 had `01c1`, and a later open from Finder showed no
+  dialog.
 
 ### 4. Window to profile
 
@@ -112,17 +149,6 @@ addressed by the browser's process ID.
   profile property (`sdef`).
 - Setting `AXMinimized` on one profile's window minimizes only that window. macOS hides whole
   apps only, so one profile's window can't be hidden.
-
-### Not checked
-
-These need a person to click in System Settings or at a Gatekeeper dialog, and the maintainer
-chose to skip them. The first release checks them on a real install:
-
-- Gatekeeper's first-open dialog for a quarantined, brew-installed app, and what "Open Anyway"
-  asks. With the install step below, users only meet it if the step stops working.
-- An Accessibility grant, and an Automation grant, after `brew upgrade` and after a Sparkle
-  update.
-- No Gatekeeper prompt after `brew upgrade` of an approved app, and after a Sparkle update.
 
 ## Decision
 
@@ -156,8 +182,9 @@ Rejected:
 
 - **A `postflight` block**: it strips quarantine too, but every install prints a deprecation
   warning that blames our tap, and Homebrew will drop the block.
-- **Leaving quarantine alone**: nothing for Homebrew to object to, but every new user meets
-  Gatekeeper's refusal and a trip to System Settings for "Open Anyway".
+- **Leaving quarantine alone**: nothing for Homebrew to object to, but every new user meets a
+  refusal that can't open the app, a trip to System Settings, Touch ID or the password, and a
+  second warning whose default button is Move to Trash.
 - **AppleScript for window to profile**: its window class has no profile.
 - **The toolbar's profile button**: it names the profile too, but finding it takes a walk of the
   window's element tree. The title is one attribute read.

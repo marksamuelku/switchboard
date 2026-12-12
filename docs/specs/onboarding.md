@@ -73,6 +73,8 @@ Mockup: `docs/design/mockups/onboarding.html`. Uses the permission helper (`DESI
     warning symbol.
   - A browser whose profiles can't be read for another reason shows "<browser>" with "Couldn’t
     read its profiles", and the reason from Settings › Browser Profiles as the row's tooltip.
+  - A browser whose `Local State` lists no profiles is left out, as Settings leaves it out today
+    (#16 tracks a note for it).
 - Both rows and the card are read again whenever Slashie becomes active. The permission helper
   brings Slashie back to the front on the grant, so a grant shows as soon as the person returns.
 
@@ -101,8 +103,12 @@ A pure function decides it at launch:
 - It never shows when the workspaces file already holds a workspace, done or not: a person who
   used Slashie before onboarding existed doesn't see it.
 - It never shows in a test run (the app hosting the tests).
-- Done is stored in user defaults as `onboardingCompleted` (record 0008). Launching with the
-  argument `-onboardingCompleted NO` shows it, and `YES` skips it, through the arguments domain.
+- Done is `onboardingCompleted` in `settings.json` (record 0008).
+- A QA build launched with a throwaway home has no settings file and no workspaces, so it shows
+  onboarding. This ticket changes `CLAUDE.md`'s Native QA launch step to write
+  `{"onboardingCompleted": true}` to the throwaway home's
+  `Library/Application Support/Slashie/settings.json` before launching, except when QA tests
+  onboarding itself.
 
 ## Full Disk Access state
 
@@ -117,8 +123,8 @@ needs them apart.
 
 ## Data
 
-- `onboardingCompleted` in user defaults, a boolean, absent until onboarding is finished or
-  skipped.
+- `onboardingCompleted` in `settings.json`, a boolean, false when absent, true once onboarding is
+  finished or skipped.
 - Nothing in `workspaces.json`.
 
 ## Edge cases
@@ -160,7 +166,7 @@ Unit tests over pure code:
   another error, Safari always last.
 - Step navigation: Back disabled on step 1, the primary button's label on step 3.
 
-QA (no grants on a QA build): a fresh home (or `-onboardingCompleted NO`) shows the window; the
+QA (no grants on a QA build): a fresh home with no settings file shows the window; the
 three steps, Back, Continue and the pills work; step 2 shows both rows not granted and the detected
 profiles; Skip Setup and Finish Setup open the hub, and the next launch doesn't show onboarding;
 New Workspace opens the sheet in the hub. QA doesn't press "Grant Access": the permission helper

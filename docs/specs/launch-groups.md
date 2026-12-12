@@ -21,6 +21,11 @@ Mockup: `docs/design/mockups/launch-groups.html`. This spec also defines the sto
 - "Launch Group" opens only that group's enabled items.
 - Each group's enabled tabs open as one new window of the workspace's browser profile. A
   workspace with three groups that each have tabs opens three browser windows.
+- The inspector's Browser Profile card line "Opens the workspace’s tabs in one new window of this
+  profile." becomes "Opens each launch group’s tabs in one new window of this profile."
+- Unverified: record 0005 checked one `--new-window` launch at a time. Three launches of the same
+  profile started together may merge into fewer windows; the build ticket checks it and, if they
+  do, starts each after the previous one's launch returns.
 - A group can target a display. Its apps' windows open on that display, as `layout-restore.md`
   says.
 
@@ -106,9 +111,10 @@ Mockup: `docs/design/mockups/launch-groups.html`. This spec also defines the sto
 
 - A group is `id`, `name`, `items` and an optional `display`. Items keep their current shape;
   `layout-restore.md` adds a saved frame to app items.
-- `display.id` is the display's UUID from `CGDisplayCreateUUIDFromDisplayID`, which stays the same
-  across restarts and ports; `display.name` is `NSScreen.localizedName` at the time it was picked,
-  shown when the display isn't connected.
+- `display.id` is the display's UUID from `CGDisplayCreateUUIDFromDisplayID`; `display.name` is
+  `NSScreen.localizedName` at the time it was picked, shown when the display isn't connected.
+- Unverified: that a display's UUID stays the same across restarts, ports and docks. The manual
+  checklist covers it; if it doesn't hold, the build ticket says so and stops.
 - Items nest inside their group, so an item can't be in two groups or in none (record 0009).
 
 ### Migration
@@ -185,6 +191,10 @@ reorder and delete groups, launch one group, and check that one group shows no g
 
 ## Manual checklist for the maintainer
 
+- A workspace with three groups that have tabs opens three windows of its profile, in Chrome and in
+  Edge, with the browser running and with it quit.
+- A group's target display is still recognised after a restart, and after moving the display to
+  another port or dock.
 - With two displays connected, set a group's target to the second display and Launch Group: its
   apps' windows open on that display (needs Accessibility).
 - Unplug that display: the picker shows "<name> (Not Connected)" and the group's windows open on

@@ -1,7 +1,8 @@
 # Layout restore
 
 Covers `PRODUCT.md`: "Restores layout: the front window of each app, keyed by display, falling
-back to the main display, scaled to fit, when that display is missing. Needs the Accessibility
+back to the main display, scaled to fit, when that display is missing. A layout is saved by
+capturing, or by "Save Window Layout" from the apps that are running. Needs the Accessibility
 permission; without it, launching still works and layout and hiding are turned off with a note."
 
 Mockup: `docs/design/mockups/hub.html`, the inspector. Builds on the stored shape in

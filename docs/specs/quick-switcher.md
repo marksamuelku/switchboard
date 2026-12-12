@@ -104,9 +104,9 @@ pt". Builds on `launch-groups.md` (groups as results) and `switch-behavior.md` (
 
 ## Data
 
-- The quick switcher's hotkey is stored in user defaults under `quickSwitcherHotkey`, in the same
-  JSON shape as a workspace's hotkey: key code, modifier mask and key name, or `null` once cleared.
-  Absent means ⌃⌥Space (record 0008).
+- The quick switcher's hotkey is `quickSwitcherHotkey` in `settings.json`, in the same JSON shape
+  as a workspace's hotkey: key code, modifier mask and key name, or `null` once cleared. Absent
+  means ⌃⌥Space (record 0008).
 
 ## Edge cases
 
@@ -147,16 +147,19 @@ Unit tests over pure code:
 - Focus Mode disabled with no active workspace, and without Accessibility.
 - A workspace or group with nothing enabled is disabled.
 - Selection moves skip disabled rows and stop at the ends.
-- The quick switcher's hotkey decodes from user defaults, defaults to ⌃⌥Space when absent, stays
-  cleared when `null`, and a workspace can't take its combo.
+- The quick switcher's hotkey decodes from the settings file, defaults to ⌃⌥Space when absent,
+  stays cleared when `null`, and a workspace can't take its combo.
 
 QA (no grants on a QA build): ⌘K in the hub opens the panel; typing filters; ↑↓, ↵ and esc work;
 a workspace result opens it with the toast; a group result opens only the group; Settings ›
-Shortcuts rebinds and clears the switcher's hotkey. The global ⌃⌥Space needs the QA build
-frontmost to type into, so it goes in the round's frontmost batch.
+Shortcuts rebinds and clears the switcher's hotkey. QA doesn't press ⌃⌥Space: a key posted to the
+QA process doesn't go through Carbon's hotkey dispatch, and a key posted system-wide could reach
+the person's own Slashie.
 
 ## Manual checklist for the maintainer
 
+- ⌃⌥Space from the hub and from another app shows the panel; a rebound combo works and the old one
+  doesn't.
 - ⌃⌥Space from another app, including a full-screen one, shows the panel there; esc returns to
   that app with its window still focused.
 - With the installed Slashie running, a test build shows ⌃⌥Space as taken (record 0006).

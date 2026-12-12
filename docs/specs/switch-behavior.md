@@ -6,6 +6,10 @@ never forced). A global default with a per-workspace override. Apps in both work
 alone; browsers are handled per profile window, not per app." Also the Settings line's "the "When
 opening a workspace" default".
 
+Who "others" are (maintainer, 2026-12-12, in #114's session): the apps and profile windows of
+every other workspace, as the glossary's Focus mode says ("Hiding the apps of other workspaces"),
+not only the workspace being left. Launch Group never applies switch behavior.
+
 Decision on PR #93, record 0007 (on PR #93 until it merges): "Hide others" minimizes the other
 profiles' windows; "Quit others" closes them. A profile's windows are found through Accessibility
 by the profile-name suffix of the window title.
@@ -46,7 +50,8 @@ inspector's "Focus Mode on Launch"). Builds on the stored shape in `launch-group
   Settings" button that opens the permission helper for Accessibility. The note goes when the
   grant arrives (checked whenever Slashie becomes active).
 - The row sits in the General tab, under "Launch Slashie at Login" and "Show Active Workspace in
-  Menu Bar", in its own section titled "Switching".
+  Menu Bar", in its own section titled "Switching". Settings has no General tab today: the first
+  ticket that needs it adds it, after Browser Profiles and before Shortcuts, as in the mockup.
 
 ### The inspector
 
@@ -108,8 +113,8 @@ the apps to hide or quit and the windows to minimize or close.
 
 - A workspace gains an optional `switchBehavior`: `"keep"`, `"hide"` or `"quit"`. Absent means
   Use Default. A value the build doesn't know loads as Use Default.
-- The global default is in user defaults under `switchBehavior`, with the same values, `"keep"`
-  when unset (record 0008).
+- The global default is `switchBehavior` in `settings.json`, with the same values, `"keep"` when
+  absent (record 0008).
 - Duplicating a workspace copies its `switchBehavior`.
 
 ## Edge cases

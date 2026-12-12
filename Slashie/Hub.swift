@@ -156,9 +156,11 @@ final class Hub {
     return nil
   }
 
-  /// Saves `nameDraft` to the selected workspace, or sets `refusedName` and saves nothing.
+  /// Saves `nameDraft` to the selected workspace, or sets `refusedName` and saves nothing. Either
+  /// way the last refusal goes, so a later draft shows no error before its own commit.
   /// Returns false when the name was refused.
   @discardableResult func commitName() -> Bool {
+    refusedName = nil
     guard let index = store.workspaces.firstIndex(where: { $0.id == selection }),
       store.workspaces[index].name != nameDraft
     else { return true }

@@ -295,8 +295,11 @@ private struct GeneralSettings: View {
       readLaunchAtLogin()
     } catch {
       readLaunchAtLogin()
-      launchAtLoginProblem =
-        "Couldn’t \(isOn ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"
+      // Not approved in Login Items: register() throws, and the hint already says what to do.
+      if launchAtLoginProblem == nil {
+        launchAtLoginProblem =
+          "Couldn’t \(isOn ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"
+      }
     }
   }
 }

@@ -171,11 +171,11 @@ The release workflow:
 The cask lives in `marksamuelku/homebrew-tap`. This spike created it; its tree holds only a
 README, and its history keeps the spike's cask commits. The cask strips quarantine with the
 `postflight_steps` `run` step above. `brew upgrade` then keeps the app approved, and Sparkle's
-updates arrive unquarantined. The cask sets `auto_updates true`, so `brew upgrade` leaves an app
-Sparkle already updated alone instead of reinstalling the cask's version over it; only
-`brew upgrade --greedy` replaces it. From Homebrew's source, not run: without it, any recorded
-version that differs from the tap's counts as outdated, so an app Sparkle moved past the tap gets
-the older version back. Install instructions use the full name,
+updates arrive unquarantined. The cask sets `auto_updates true`. From Homebrew's source, not run:
+`brew upgrade` then leaves an app Sparkle already updated alone, even with `--greedy`, and
+upgrades it only when its bundle version is older than the tap's. Without `auto_updates`, any
+recorded version that differs from the tap's counts as outdated, so an app Sparkle moved past the
+tap gets the older version back. Install instructions use the full name,
 `brew install --cask marksamuelku/tap/slashie`, which also trusts the cask.
 
 Switch behavior finds a browser profile's windows through Accessibility, by the whole ending the

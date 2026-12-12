@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
@@ -7,6 +8,9 @@ struct SettingsView: View {
     TabView {
       Tab("Browser Profiles", systemImage: "globe") {
         BrowserProfilesSettings(workspaces: hub.store.workspaces)
+      }
+      Tab("General", systemImage: "slider.horizontal.3") {
+        GeneralSettings()
       }
       Tab("Shortcuts", systemImage: "keyboard") {
         ShortcutsSettings(hub: hub)
@@ -211,6 +215,92 @@ private struct UnreadableRow: View {
       }
     }
     .padding(16)
+  }
+}
+
+private struct GeneralSettings: View {
+  // Read from the system each time, never stored: the person can also change it in Login Items.
+  @State private var launchesAtLogin = false
+  @State private var launchAtLoginProblem: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 24) {
+      VStack(alignment: .leading, spacing: 4) {
+        Text("General & Startup")
+          .font(.headlineMd)
+          .foregroundStyle(Color(.neutralText))
+        Text("Control how Slashie runs in the background and handles switching.")
+          .font(.bodySm)
+          .foregroundStyle(Color(.onSurfaceVariant))
+      }
+      VStack(alignment: .leading, spacing: 8) {
+        HStack(spacing: 12) {
+          VStack(alignment: .leading, spacing: 4) {
+            Text("Launch Slashie at Login")
+              .font(.titleMd)
+              .foregroundStyle(Color(.neutralText))
+            Text("Keep the menu bar switcher ready whenever you start your Mac.")
+              .font(.bodySm)
+              .foregroundStyle(Color(.onSurfaceVariant))
+          }
+          Spacer()
+          // A closure, not the method: CI's Swift 6.3.3 crashes in IRGen on the method reference.
+          Toggle(
+            "Launch Slashie at Login",
+            isOn: Binding(get: { launchesAtLogin }, set: { setLaunchesAtLogin($0) })
+          )
+          .toggleStyle(.switch)
+          .tint(Color(.primary))
+          .labelsHidden()
+        }
+        if let launchAtLoginProblem {
+          Label(launchAtLoginProblem, systemImage: "exclamationmark.triangle")
+            .font(.bodySm)
+            .foregroundStyle(Color(.error))
+            .fixedSize(horizontal: false, vertical: true)
+        }
+      }
+      .padding(16)
+      .background(Color(.surfaceContainerLowest), in: .rect(cornerRadius: 6))
+      .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(.outlineVariant)))
+    }
+    .padding(24)
+    .frame(maxWidth: .infinity, minHeight: 600, alignment: .topLeading)
+    .background(Color(.neutralBg))
+    .onAppear(perform: readLaunchAtLogin)
+    // Coming back from System Settings › General › Login Items shows what was changed there.
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+    ) { _ in
+      readLaunchAtLogin()
+    }
+  }
+
+  private func readLaunchAtLogin() {
+    let status = SMAppService.mainApp.status
+    launchesAtLogin = status == .enabled
+    // Registered, but turned off in Login Items: only the person can turn it on there.
+    launchAtLoginProblem =
+      status == .requiresApproval
+      ? "Turn Slashie on in System Settings › General › Login Items to launch it at login." : nil
+  }
+
+  private func setLaunchesAtLogin(_ isOn: Bool) {
+    do {
+      if isOn {
+        try SMAppService.mainApp.register()
+      } else {
+        try SMAppService.mainApp.unregister()
+      }
+      readLaunchAtLogin()
+    } catch {
+      readLaunchAtLogin()
+      // Not approved in Login Items: register() throws, and the hint already says what to do.
+      if launchAtLoginProblem == nil {
+        launchAtLoginProblem =
+          "Couldn’t \(isOn ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"
+      }
+    }
   }
 }
 

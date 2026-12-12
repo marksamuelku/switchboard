@@ -313,10 +313,11 @@ final class Hub {
     var saved = 0
     var notRunning = 0
     for (item, var app) in updated.apps {
-      // By path: a saved bundle URL ends in a slash, a running app's may not.
+      // By resolved path: a saved bundle URL ends in a slash, and /Applications/Safari.app is a
+      // link to the copy that runs.
       guard
         let pid = running.first(where: {
-          $0.bundleURL?.standardizedFileURL.path == app.url.standardizedFileURL.path
+          $0.bundleURL?.resolvingSymlinksInPath().path == app.url.resolvingSymlinksInPath().path
         })?.processIdentifier
       else {
         notRunning += 1

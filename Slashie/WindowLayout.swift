@@ -41,9 +41,9 @@ enum WindowLayout {
     CGRect(x: rect.minX, y: primaryHeight - rect.maxY, width: rect.width, height: rect.height)
   }
 
-  /// The frame to give a window, or nil to leave it: the Placement steps in
-  /// `docs/specs/layout-restore.md`. `displays` lists the main display first; `currentSize` is
-  /// used only when there is no saved frame.
+  /// The frame to give a window, or nil to leave it: on the target display, else the saved
+  /// display, else the main one, always inside its visible frame. `displays` lists the main
+  /// display first; `currentSize` is used only when there is no saved frame.
   static func placement(
     saved: WindowFrame?, currentSize: CGSize, target: TargetDisplay?, displays: [Display]
   ) -> CGRect? {

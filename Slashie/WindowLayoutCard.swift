@@ -35,7 +35,8 @@ struct WindowLayoutCard: View {
           Button("Open System Settings") { PermissionHelper.open(.accessibility) }
         }
       }
-      HStack(spacing: 8) {
+      // Stacked: side by side the two need more than the 288 pt inspector's card has.
+      VStack(alignment: .leading, spacing: 8) {
         Button("Save Window Layout") { hub.saveWindowLayout(of: workspace) }
           .disabled(!hub.isAccessibilityGranted)
           .help(hub.isAccessibilityGranted ? "" : "Needs Accessibility")

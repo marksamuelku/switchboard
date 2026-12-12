@@ -264,7 +264,11 @@ final class Hub {
     toast.floats = toastFloats(floatingToast)
     self.toast = toast
     if !toast.floats {
-      floatingToast?.hide()
+      // After the toast's fade out of the panel, unless it floats again meanwhile.
+      Task {
+        try? await Task.sleep(for: .seconds(0.2))
+        if self.toast?.floats != true { floatingToast?.hide() }
+      }
     } else if !wasFloating {
       // Not again while it floats: the panel goes to the main screen, which changes as the opened
       // apps come forward.

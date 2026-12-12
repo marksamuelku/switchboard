@@ -208,7 +208,9 @@ icon from the system, not a symbol.
   its bottom-right corner off the screen, under the Dock or under another window), it shows 24 pt
   in from the bottom-right of the screen instead, in a panel that takes neither focus nor clicks.
   Where it shows is checked again each time the toast changes, such as when a failure is counted
-  after an app the open brought forward has covered the hub.
+  after an app the open brought forward has covered the hub. When it moves between the hub and
+  the panel, it fades out of one and into the other, with the timing it shows with; under Reduce
+  Motion it switches with no animation.
 - **Permission helper:** shown when Slashie sends the person to System Settings for a
   permission they grant by adding it to a list (Full Disk Access, Accessibility). A borderless
   panel (352 pt wide, `neutral-bg`, 1 px `outline-variant` border, `xl` radius) 24 pt right of

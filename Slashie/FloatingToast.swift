@@ -93,12 +93,18 @@ import SwiftUI
 
   private struct Content: View {
     let hub: Hub
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
       ZStack {
-        if let toast = hub.toast, toast.floats {
-          OpenToastView(toast: toast)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+        if let toast = hub.toast {
+          ZStack {
+            if toast.floats {
+              OpenToastView(toast: toast)
+                .transition(.opacity)
+            }
+          }
+          .transition(.move(edge: .bottom).combined(with: .opacity))
         }
       }
       .padding(24)
@@ -107,6 +113,7 @@ import SwiftUI
         alignment: .bottomTrailing
       )
       .animation(.easeOut(duration: 0.18), value: hub.toast?.id)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: hub.toast?.floats)
     }
   }
 }

@@ -88,6 +88,8 @@ browser not installed, profile gone or unconfirmable, Automation refused) is mar
 reason in the editor until the next open, and the toast counts it. When the hub window is off
 screen, or its bottom-right corner is off the screen's visible frame or under another window
 (read from the on-screen window list, which needs no grant), the toast shows in a non-activating panel at the screen's bottom-right.
+This is checked again each time the toast changes, as when a failure is counted, since the apps
+the open brings forward can cover the hub after the toast first shows.
 The menu bar popover's Open and a workspace's hotkey run the same open, and mark that workspace
 active until another opens.
 

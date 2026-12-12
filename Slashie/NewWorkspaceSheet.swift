@@ -6,7 +6,8 @@ struct NewWorkspaceSheet: View {
   @State private var name = ""
   @State private var icon = Workspace.icons[0].symbol
   @State private var apps: [AppItem] = []
-  @State private var nameError: Workspace.NameError?
+  /// The name last refused, on one line, and why. Its error shows while the field still holds it.
+  @State private var refusal: (name: String, error: Workspace.NameError)?
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
@@ -23,9 +24,8 @@ struct NewWorkspaceSheet: View {
         VStack(alignment: .leading, spacing: 4) {
           TextField("Workspace Name", text: $name, prompt: Text("Workspace Name"))
             .textFieldStyle(.roundedBorder)
-            .onChange(of: name) { nameError = nil }
-          if let nameError {
-            Label(nameError.message, systemImage: "exclamationmark.circle")
+          if let refusal, refusal.name == name {
+            Label(refusal.error.message, systemImage: "exclamationmark.circle")
               .font(.bodySm)
               .foregroundStyle(Color(.error))
           }
@@ -78,7 +78,9 @@ struct NewWorkspaceSheet: View {
       hub.add(Workspace(name: name, icon: icon, items: apps.map { Item(kind: .app($0)) }))
       dismiss()
     case .failure(let error):
-      nameError = error
+      // The field shows only a name's first line, so the error would seem to refuse that line.
+      name = name.oneLine
+      refusal = (name, error)
     }
   }
 }

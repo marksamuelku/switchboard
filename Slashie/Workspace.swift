@@ -55,14 +55,24 @@ struct Workspace: Codable, Identifiable, Hashable {
     return copy
   }
 
-  /// The trimmed name, or the message to show under the field.
+  /// The name on one line and trimmed, or the message to show under the field. A name with
+  /// nothing visible (only bidi marks, zero-width spaces or a blank braille cell, say) counts as
+  /// empty.
   static func validatedName(
     _ name: String, excluding id: Workspace.ID?, among existing: [Workspace]
   ) -> Result<String, NameError> {
-    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty { return .failure(.empty) }
+    let trimmed = name.oneLine
+    guard
+      trimmed.unicodeScalars.contains(where: {
+        !$0.properties.isWhitespace && !$0.properties.isDefaultIgnorableCodePoint
+          && $0.properties.generalCategory != .control
+          // Not default-ignorable, yet drawn blank: the interlinear annotation marks and the
+          // blank braille cell. Other format characters (U+0600, U+13430) draw a glyph.
+          && !(0xFFF9...0xFFFB).contains($0.value) && $0.value != 0x2800
+      })
+    else { return .failure(.empty) }
     let clashes = existing.contains {
-      $0.id != id && $0.name.compare(trimmed, options: .caseInsensitive) == .orderedSame
+      $0.id != id && $0.name.oneLine.compare(trimmed, options: .caseInsensitive) == .orderedSame
     }
     return clashes ? .failure(.duplicate) : .success(trimmed)
   }
@@ -135,12 +145,7 @@ struct TabItem: Codable, Hashable {
   /// space, so the tab row shows all of it. When nothing but whitespace is left, the site's address
   /// without its scheme, http or https: the row's address line already shows the scheme.
   static func validatedTitle(_ text: String, for url: URL) -> String {
-    // Split and trim, not a regex: a regex retries from every space in a long run (quadratic),
-    // and it matches a space with a combining mark as one space, which drops the mark.
-    let title = text.split(whereSeparator: \.isNewline)
-      .map { $0.trimmingCharacters(in: .whitespaces) }
-      .filter { !$0.isEmpty }
-      .joined(separator: " ")
+    let title = text.oneLine
     return title.isEmpty
       ? url.displayAddress.replacing(/^https?:\/\//.ignoresCase(), with: "") : title
   }
@@ -307,5 +312,18 @@ extension Item.Kind: Codable {
       try container.encode("tab", forKey: .type)
       try container.encode(tab, forKey: .tab)
     }
+  }
+}
+
+extension String {
+  /// Each run of line or paragraph breaks and the spaces or tabs around it made one space, and
+  /// the ends trimmed: a break would split the line it shows on, and ends a bidi isolate.
+  var oneLine: String {
+    // Split and trim, not a regex: a regex retries from every space in a long run (quadratic),
+    // and it matches a space with a combining mark as one space, which drops the mark.
+    split(whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+      .joined(separator: " ")
   }
 }

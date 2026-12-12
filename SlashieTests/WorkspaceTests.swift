@@ -13,6 +13,13 @@ struct WorkspaceTests {
     (" Acme ", globex.id, .failure(.duplicate)),
     ("ACME", acme.id, .success("ACME")),
     (" Initech ", nil, .success("Initech")),
+    ("שלום\u{2029}עולם 9", nil, .success("שלום עולם 9")),
+    ("Init \u{2028}\r\n\u{0085} ech", nil, .success("Init ech")),
+    ("\u{2068} \u{2069}", nil, .failure(.empty)),
+    ("\u{200B}\n\u{7}", nil, .failure(.empty)),
+    ("\u{2068}Initech\u{2069}", nil, .success("\u{2068}Initech\u{2069}")),
+    ("\u{FFF9}\u{2800}", nil, .failure(.empty)),
+    ("\u{0600}", nil, .success("\u{0600}")),
   ])
   func `name validation`(
     name: String, editing: Workspace.ID?, expected: Result<String, Workspace.NameError>
@@ -20,6 +27,12 @@ struct WorkspaceTests {
     #expect(
       Workspace.validatedName(name, excluding: editing, among: [Self.acme, Self.globex]) == expected
     )
+  }
+
+  @Test func `a name saved with a line break still clashes on one line`() {
+    let saved = Workspace(name: "Foo\nBar", icon: "house")
+    #expect(
+      Workspace.validatedName("foo bar", excluding: nil, among: [saved]) == .failure(.duplicate))
   }
 
   @Test(arguments: [

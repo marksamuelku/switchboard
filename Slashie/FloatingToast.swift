@@ -33,8 +33,8 @@ import SwiftUI
 
   /// The hub window's toast would go unseen: the window is closed, minimised, hidden or on another
   /// Space, its toast corner is off the screen or under the Dock or menu bar, or a window in front
-  /// of it overlaps that corner. A window's occlusion
-  /// state can't tell: it stays visible under another app's window of the same size.
+  /// of it overlaps that corner. A window's occlusion state can't tell: it stays visible under
+  /// another app's window of the same size.
   static func floats() -> Bool {
     let info =
       CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)

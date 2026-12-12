@@ -80,19 +80,22 @@ struct WorkspaceEditor: View {
             .foregroundStyle(Color(.error))
         } else {
           summary
-            .font(.bodySm)
+            .font(.monoSm)
             .foregroundStyle(Color(.onSurfaceVariant))
         }
       }
       Spacer()
-      Button("Duplicate") { hub.duplicate(workspace) }
-      Button("Open Workspace", systemImage: "arrow.up.forward.app") { hub.open(workspace) }
-        .buttonStyle(PrimaryButtonStyle())
-        .fixedSize()
-        .disabled(!workspace.items.contains(where: \.isEnabled))
-        .help(
-          workspace.items.contains(where: \.isEnabled)
-            ? "Open this workspace’s apps and tabs (⌘O)" : "Turn on an app or tab to open")
+      HStack(spacing: 8) {
+        Button("Duplicate") { hub.duplicate(workspace) }
+          .controlSize(.large)
+        Button("Open Workspace", systemImage: "arrow.up.forward.app") { hub.open(workspace) }
+          .buttonStyle(PrimaryButtonStyle())
+          .fixedSize()
+          .disabled(!workspace.items.contains(where: \.isEnabled))
+          .help(
+            workspace.items.contains(where: \.isEnabled)
+              ? "Open this workspace’s apps and tabs (⌘O)" : "Turn on an app or tab to open")
+      }
     }
   }
 
@@ -124,7 +127,6 @@ struct WorkspaceEditor: View {
         }
       }
     }
-    .padding(.bottom, 24)
   }
 
   private func sectionHeader(

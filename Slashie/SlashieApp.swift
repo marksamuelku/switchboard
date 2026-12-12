@@ -10,8 +10,9 @@ struct SlashieApp: App {
         // Quitting doesn't take focus from the name field, so a typed name would be lost.
         .onReceive(
           NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
-        ) {
-          _ in hub.commitName()
+        ) { _ in
+          hub.commitName()
+          hub.commitGroupNames()
         }
     }
     .commands {
@@ -33,10 +34,23 @@ struct SlashieApp: App {
         }
         .keyboardShortcut("d")
         .disabled(!hub.canEditSelection)
-        Button("Add App…", action: hub.addApps)
+        // With several groups, the menu adds to the first.
+        Button("Add App…") {
+          if let group = hub.selectedWorkspace?.groups[0] { hub.addApps(to: group.id) }
+        }
+        .disabled(!hub.canEditSelection)
+        Button("Add Tab…") { hub.addingTabTo = hub.selectedWorkspace?.groups[0].id }
           .disabled(!hub.canEditSelection)
-        Button("Add Tab…") { hub.isAddingTab = true }
+        Button("New Launch Group", action: hub.addGroup)
           .disabled(!hub.canEditSelection)
+        if let workspace = hub.selectedWorkspace, workspace.groups.count > 1 {
+          Menu("Launch Groups") {
+            ForEach(workspace.groups) { group in
+              Menu(group.name) { GroupCommands(group: group, workspace: workspace, hub: hub) }
+            }
+          }
+          .disabled(!hub.canEditSelection)
+        }
         // No ⌘⌫: it would take the shortcut away from text fields, where it deletes a line.
         Button("Delete Workspace…") {
           if let workspace = hub.selectedWorkspace { hub.requestDeletion(of: workspace) }

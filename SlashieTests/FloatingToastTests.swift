@@ -49,3 +49,10 @@ private let hub = FloatingToast.Window(
 
   #expect(!FloatingToast.floats(hub: 7, windows: [panel, hub], screens: [screen], panel: 9))
 }
+
+@Test func floatsWhenAWindowCoversTheLeftPartOfAWideToast() {
+  let overName = FloatingToast.Window(
+    number: 3, layer: 0, bounds: CGRect(x: 600, y: 640, width: 150, height: 100))
+
+  #expect(FloatingToast.floats(hub: 7, windows: [overName, hub], screens: [screen], panel: nil))
+}

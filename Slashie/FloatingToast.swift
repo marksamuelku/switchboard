@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor final class FloatingToast {
   // Fixed, with the toast pinned to its bottom-right corner: failures arrive after it shows and
   // widen it, and a panel resized to fit would grow off the screen's right edge.
-  private static let size = CGSize(width: 560, height: 160)
+  private nonisolated static let size = CGSize(width: 560, height: 160)
 
   private let panel = NSPanel(
     contentRect: CGRect(origin: .zero, size: size),
@@ -67,8 +67,10 @@ import SwiftUI
   {
     guard let index = windows.firstIndex(where: { $0.number == hub }) else { return true }
     let frame = windows[index].bounds
-    // The toast sits 24 pt in from the corner, about 44 pt tall and 250 pt or more wide.
-    let corner = CGRect(x: frame.maxX - 320, y: frame.maxY - 96, width: 320, height: 96)
+    // The toast sits 24 pt in from the corner, about 44 pt tall and up to the panel's width less
+    // its padding, since failures widen it after this check.
+    let width = min(size.width, frame.width)
+    let corner = CGRect(x: frame.maxX - width, y: frame.maxY - 96, width: width, height: 96)
     guard screens.contains(where: { $0.contains(corner) }) else { return true }
     // The Dock, the menu bar and anything above them draw over every window; the visible frames
     // already leave them out.

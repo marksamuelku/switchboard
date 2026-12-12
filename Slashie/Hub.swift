@@ -306,32 +306,41 @@ final class Hub {
   /// Saves the front-window frame of each of the workspace's apps that is running and has a
   /// window. The others keep the frame they had, if any.
   func saveWindowLayout(of workspace: Workspace) {
-    guard let index = store.workspaces.firstIndex(where: { $0.id == workspace.id }) else { return }
-    var updated = store.workspaces[index]
+    guard let apps = store.workspaces.first(where: { $0.id == workspace.id })?.apps else { return }
     let displays = Display.connected()
     let running = NSWorkspace.shared.runningApplications
-    var saved = 0
-    var notRunning = 0
-    for (item, var app) in updated.apps {
-      // By resolved path: a saved bundle URL ends in a slash, and /Applications/Safari.app is a
-      // link to the copy that runs.
-      guard
-        let pid = running.first(where: {
-          $0.bundleURL?.resolvingSymlinksInPath().path == app.url.resolvingSymlinksInPath().path
-        })?.processIdentifier
-      else {
-        notRunning += 1
-        continue
-      }
-      guard let frame = WindowLayout.savedFrame(pid: pid, displays: displays) else { continue }
-      app.frame = frame
-      updated.updateItem(item.id) { $0.kind = .app(app) }
-      saved += 1
-    }
-    store.workspaces[index] = updated
-    let layoutSave = LayoutSave(workspace: workspace.id, saved: saved, notRunning: notRunning)
-    self.layoutSave = layoutSave
     Task {
+      var frames: [Item.ID: WindowFrame] = [:]
+      var notRunning = 0
+      for (item, app) in apps {
+        // By resolved path: a saved bundle URL ends in a slash, and /Applications/Safari.app is a
+        // link to the copy that runs.
+        guard
+          let pid = running.first(where: {
+            $0.bundleURL?.resolvingSymlinksInPath().path
+              == app.url.resolvingSymlinksInPath().path
+          })?.processIdentifier
+        else {
+          notRunning += 1
+          continue
+        }
+        frames[item.id] = await WindowLayout.savedFrame(pid: pid, displays: displays)
+      }
+      // Applied to the workspace as it is now: the person may have edited it while the frames
+      // were read.
+      guard let index = store.workspaces.firstIndex(where: { $0.id == workspace.id }) else {
+        return
+      }
+      var updated = store.workspaces[index]
+      for (item, var app) in updated.apps {
+        guard let frame = frames[item.id] else { continue }
+        app.frame = frame
+        updated.updateItem(item.id) { $0.kind = .app(app) }
+      }
+      store.workspaces[index] = updated
+      let layoutSave = LayoutSave(
+        workspace: workspace.id, saved: frames.count, notRunning: notRunning)
+      self.layoutSave = layoutSave
       try? await Task.sleep(for: .seconds(3))
       if self.layoutSave?.id == layoutSave.id { self.layoutSave = nil }
     }

@@ -105,7 +105,7 @@ enum WindowLayout {
 
   /// The app's front window as a frame to save, on the display holding most of it; nil when the
   /// app has no window.
-  static func savedFrame(pid: pid_t, displays: [Display]) -> WindowFrame? {
+  static func savedFrame(pid: pid_t, displays: [Display]) async -> WindowFrame? {
     guard let window = frontWindow(of: pid), let frame = frame(of: window),
       let screen = PermissionHelper.screenFrame(for: frame, among: displays.map(\.frame)),
       let display = displays.first(where: { $0.frame == screen })

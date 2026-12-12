@@ -155,7 +155,6 @@ struct MenuBarLabel: View {
     }
   }
 
-  // Shortened in the string: the status item ignores a view's truncation mode and width.
   static func title(_ name: String) -> String {
     name.count <= 20 ? name : "\(name.prefix(10))…\(name.suffix(9))"
   }

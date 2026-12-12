@@ -228,6 +228,7 @@ import Testing
     hub.addGroup()
     hub.addGroup()
     let groups = try #require(hub.selectedWorkspace?.groups)
+    #expect(hub.groupNameToFocus == groups[2].id)
     hub.binding(for: try #require(hub.selectedWorkspace)).wrappedValue.add(
       [Item(kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes")))],
       to: groups[1].id)
@@ -237,7 +238,20 @@ import Testing
 
     #expect(hub.selectedWorkspace?.groups.map(\.name) == ["Main", "Group 2"])
     #expect(hub.pendingGroupDeletion?.id == groups[1].id)
-    #expect(hub.groupNameToFocus == groups[2].id)
+  }
+
+  @Test func `a group name left raw is tidied when the selection moves`() throws {
+    let initech = try #require(hub.selectedWorkspace)
+    hub.addGroup()
+    hub.binding(for: initech).wrappedValue.groups[0].name = " \n "
+    hub.binding(for: initech).wrappedValue.groups[1].name = " Morning\nOps "
+
+    hub.select(try #require(hub.store.workspaces.first).id)
+
+    #expect(
+      hub.store.workspaces.first { $0.id == initech.id }?.groups.map(\.name) == [
+        "Group 2", "Morning Ops",
+      ])
   }
 
   @Test(arguments: [

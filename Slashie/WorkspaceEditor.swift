@@ -33,22 +33,20 @@ struct WorkspaceEditor: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .padding(.horizontal, 16)
-        // A new group lands at the end, maybe out of view, where the List hasn't made its name
-        // field yet: scroll to it first, then focus it once it exists.
+        // A new group lands at the end, maybe out of view. Scrolling and focusing in the same
+        // update as the press that added it does neither (seen with the New Group button): the
+        // List hasn't laid out the group's rows yet.
         .onChange(of: hub.groupNameToFocus, initial: true) {
           guard let id = hub.groupNameToFocus else { return }
           hub.groupNameToFocus = nil
-          proxy.scrollTo(id, anchor: .top)
-          Task { focusedGroup = id }
+          Task {
+            proxy.scrollTo(id, anchor: .top)
+            focusedGroup = id
+          }
         }
       }
     }
-    .onChange(of: focusedGroup) { left, _ in
-      if let left { commitGroupName(left) }
-    }
-    .onDisappear {
-      if let focusedGroup { commitGroupName(focusedGroup) }
-    }
+    .onChange(of: focusedGroup) { hub.commitGroupNames() }
     .sheet(item: $hub.editingApp) { item in
       if case .app(let app) = item.kind {
         AppItemSheet(app: app) { updated in
@@ -83,9 +81,10 @@ struct WorkspaceEditor: View {
       appsGrid(group)
         .listRowSeparator(.hidden)
         .movesDroppedItems(to: group.id, in: $workspace)
+        .id(group.id)
     } header: {
       VStack(alignment: .leading, spacing: 0) {
-        if isGrouped { groupHeader(group).id(group.id) }
+        if isGrouped { groupHeader(group) }
         sectionHeader("Native macOS Apps", symbol: "square.grid.2x2", count: group.apps.count) {
           Button("Add App", systemImage: "plus") { hub.addApps(to: group.id) }
         }
@@ -132,7 +131,7 @@ struct WorkspaceEditor: View {
         .font(.titleLg)
         .foregroundStyle(Color(.neutralText))
         .focused($focusedGroup, equals: group.id)
-        .onSubmit { commitGroupName(group.id) }
+        .onSubmit(hub.commitGroupNames)
         .fixedSize()
       Group {
         if group.items.isEmpty {
@@ -156,12 +155,6 @@ struct WorkspaceEditor: View {
     Binding(
       get: { workspace.groups.first { $0.id == id }?.name ?? "" },
       set: { name in workspace.updateGroup(id) { $0.name = name } })
-  }
-
-  private func commitGroupName(_ id: LaunchGroup.ID) {
-    guard let typed = workspace.groups.first(where: { $0.id == id })?.name else { return }
-    let name = workspace.groupName(typed)
-    if name != typed { workspace.updateGroup(id) { $0.name = name } }
   }
 
   @ViewBuilder private func moveToGroupMenu(_ item: Item, from group: LaunchGroup) -> some View {

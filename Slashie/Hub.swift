@@ -4,9 +4,12 @@ import SwiftUI
 @Observable @MainActor
 final class Hub {
   let store: WorkspaceStore
-  /// Changing it saves the typed name of the workspace being left.
+  /// Changing it saves the typed name of the workspace being left, and its group names.
   var selection: Workspace.ID? {
-    willSet { commitName() }
+    willSet {
+      commitName()
+      commitGroupNames()
+    }
     didSet {
       nameDraft = selectedWorkspace?.name ?? ""
       refusedName = nil
@@ -221,6 +224,18 @@ final class Hub {
       let apps = AppItem.chooseFromApplications(excluding: workspace.apps.map(\.app))
       workspace.add(apps.map { Item(kind: .app($0)) }, to: group)
     }
+  }
+
+  /// Puts each group name of the selected workspace on one line, trimmed, and names an empty one
+  /// "Group <n>". The editor writes a group name as it is typed, so a field still focused when the
+  /// selection changes or the app quits leaves the raw text.
+  func commitGroupNames() {
+    guard let index = store.workspaces.firstIndex(where: { $0.id == selection }) else { return }
+    var workspace = store.workspaces[index]
+    for group in workspace.groups.indices {
+      workspace.groups[group].name = workspace.groupName(workspace.groups[group].name)
+    }
+    if workspace != store.workspaces[index] { store.workspaces[index] = workspace }
   }
 
   /// Adds a group at the end of the selected workspace and asks the editor to focus its name.

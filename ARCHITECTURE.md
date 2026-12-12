@@ -86,8 +86,8 @@ new window: a Chromium browser is launched as a new instance with `--profile-dir
 (`docs/decisions/0005-opening-tabs-in-a-profile.md`). An item that can't open (app gone,
 browser not installed, profile gone or unconfirmable, Automation refused) is marked with the
 reason in the editor until the next open, and the toast counts it. When the hub window is off
-screen or another window covers its bottom-right corner (read from the on-screen window list,
-which needs no grant), the toast shows in a non-activating panel at the screen's bottom-right.
+screen, or its bottom-right corner is off the screen's visible frame or under another window
+(read from the on-screen window list, which needs no grant), the toast shows in a non-activating panel at the screen's bottom-right.
 The menu bar popover's Open and a workspace's hotkey run the same open, and mark that workspace
 active until another opens.
 

@@ -32,7 +32,8 @@ import SwiftUI
   }
 
   /// The hub window's toast would go unseen: the window is closed, minimised, hidden or on another
-  /// Space, or a window in front of it overlaps the corner the toast shows in. A window's occlusion
+  /// Space, its toast corner is off the screen or under the Dock or menu bar, or a window in front
+  /// of it overlaps that corner. A window's occlusion
   /// state can't tell: it stays visible under another app's window of the same size.
   static func floats() -> Bool {
     let info =
@@ -47,16 +48,26 @@ import SwiftUI
           let rect = CGRect(dictionaryRepresentation: bounds)
         else { return nil }
         return Window(number: number, layer: layer, bounds: rect)
+      },
+      // CG measures from the primary screen's top-left corner, AppKit from its bottom-left.
+      screens: NSScreen.screens.map {
+        let top = NSScreen.screens[0].frame.maxY
+        return CGRect(
+          x: $0.visibleFrame.minX, y: top - $0.visibleFrame.maxY, width: $0.visibleFrame.width,
+          height: $0.visibleFrame.height)
       })
   }
 
-  /// `windows` lists the on-screen windows front to back; `hub` is the hub window's number.
-  nonisolated static func floats(hub: Int?, windows: [Window]) -> Bool {
+  /// `windows` lists the on-screen windows front to back; `hub` is the hub window's number;
+  /// `screens` are the screens' visible frames. All in CG's coordinates.
+  nonisolated static func floats(hub: Int?, windows: [Window], screens: [CGRect]) -> Bool {
     guard let index = windows.firstIndex(where: { $0.number == hub }) else { return true }
     let frame = windows[index].bounds
     // The toast sits 24 pt in from the corner, about 44 pt tall and 250 pt or more wide.
     let corner = CGRect(x: frame.maxX - 320, y: frame.maxY - 96, width: 320, height: 96)
-    // The Dock, the menu bar and anything above them draw over every window.
+    guard screens.contains(where: { $0.contains(corner) }) else { return true }
+    // The Dock, the menu bar and anything above them draw over every window; the visible frames
+    // already leave them out.
     let dock = Int(CGWindowLevelForKey(.dockWindow))
     return windows[..<index].contains { $0.layer < dock && $0.bounds.intersects(corner) }
   }

@@ -3,19 +3,20 @@ import Testing
 
 @testable import Slashie
 
+private let screen = CGRect(x: 0, y: 33, width: 1470, height: 869)
 private let hub = FloatingToast.Window(
   number: 7, layer: 0, bounds: CGRect(x: 100, y: 100, width: 1000, height: 600))
 
 @Test func floatsWhenTheHubWindowIsOffScreen() {
-  #expect(FloatingToast.floats(hub: nil, windows: [hub]))
-  #expect(FloatingToast.floats(hub: 7, windows: []))
+  #expect(FloatingToast.floats(hub: nil, windows: [hub], screens: [screen]))
+  #expect(FloatingToast.floats(hub: 7, windows: [], screens: [screen]))
 }
 
 @Test func floatsWhenAWindowInFrontCoversTheToastCorner() {
   let cover = FloatingToast.Window(
     number: 3, layer: 0, bounds: CGRect(x: 1000, y: 650, width: 400, height: 300))
 
-  #expect(FloatingToast.floats(hub: 7, windows: [cover, hub]))
+  #expect(FloatingToast.floats(hub: 7, windows: [cover, hub], screens: [screen]))
 }
 
 @Test func staysInTheHubWhenWindowsInFrontLeaveTheToastCornerClear() {
@@ -24,12 +25,19 @@ private let hub = FloatingToast.Window(
   let behind = FloatingToast.Window(
     number: 4, layer: 0, bounds: CGRect(x: 0, y: 0, width: 1470, height: 900))
 
-  #expect(!FloatingToast.floats(hub: 7, windows: [beside, hub, behind]))
+  #expect(!FloatingToast.floats(hub: 7, windows: [beside, hub, behind], screens: [screen]))
 }
 
 @Test func ignoresTheDockAndMenuBarLayers() {
   let dock = FloatingToast.Window(
     number: 2, layer: 20, bounds: CGRect(x: 0, y: 0, width: 1470, height: 956))
 
-  #expect(!FloatingToast.floats(hub: 7, windows: [dock, hub]))
+  #expect(!FloatingToast.floats(hub: 7, windows: [dock, hub], screens: [screen]))
+}
+
+@Test func floatsWhenTheToastCornerIsOffTheVisibleScreen() {
+  let low = FloatingToast.Window(
+    number: 7, layer: 0, bounds: CGRect(x: 100, y: 420, width: 1000, height: 572))
+
+  #expect(FloatingToast.floats(hub: 7, windows: [low], screens: [screen]))
 }

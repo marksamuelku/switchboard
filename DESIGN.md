@@ -204,8 +204,8 @@ icon from the system, not a symbol.
   footer.
 - **Toast:** bottom-right, inverse surface, for "Opening …" feedback; it disappears after about
   3 s. When the hub window isn't in view (closed, minimised, hidden, on another Space, or with
-  another window over its bottom-right corner), it shows 24 pt in from the bottom-right of the
-  screen instead, in a panel that takes neither focus nor clicks.
+  its bottom-right corner off the screen, under the Dock or under another window), it shows 24 pt
+  in from the bottom-right of the screen instead, in a panel that takes neither focus nor clicks.
 - **Permission helper:** shown when Slashie sends the person to System Settings for a
   permission they grant by adding it to a list (Full Disk Access, Accessibility). A borderless
   panel (352 pt wide, `neutral-bg`, 1 px `outline-variant` border, `xl` radius) 24 pt right of

@@ -203,7 +203,8 @@ icon from the system, not a symbol.
 - **Quick switcher:** a floating panel, search field on top, grouped results, ↑↓ / ↵ / esc
   footer.
 - **Toast:** bottom-right, inverse surface, for "Opening …" feedback; it disappears after about
-  3 s. When the hub window isn't in view (closed, minimised, hidden, on another Space, or with
+  3 s. At most 512 pt wide, on one line: a long workspace name is truncated in the middle, and
+  the counts after it stay whole. When the hub window isn't in view (closed, minimised, hidden, on another Space, or with
   its bottom-right corner off the screen, under the Dock or under another window), it shows 24 pt
   in from the bottom-right of the screen instead, in a panel that takes neither focus nor clicks.
   Where it shows is checked again each time the toast changes, such as when a failure is counted

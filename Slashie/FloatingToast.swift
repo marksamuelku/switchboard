@@ -5,7 +5,7 @@ import SwiftUI
 @MainActor final class FloatingToast {
   // Fixed, with the toast pinned to its bottom-right corner: failures arrive after it shows and
   // widen it, and a panel resized to fit would grow off the screen's right edge.
-  private nonisolated static let size = CGSize(width: 560, height: 160)
+  nonisolated static let size = CGSize(width: 560, height: 160)
 
   private let panel = NSPanel(
     contentRect: CGRect(origin: .zero, size: size),

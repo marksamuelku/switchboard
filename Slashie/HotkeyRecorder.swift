@@ -15,7 +15,8 @@ struct HotkeyRecorder: View {
     VStack(alignment: .trailing, spacing: 4) {
       HStack(spacing: 4) {
         // Clicking it again while it listens keeps it listening: the click's mouse-down ends the
-        // recording and its release starts a new one. Esc cancels.
+        // recording and its release starts a new one. An Accessibility press sends no mouse-down,
+        // so startRecording ignores it while a monitor is installed. Esc cancels.
         Button(action: startRecording) {
           Text(label)
             .font(workspace.hotkey == nil || monitor != nil ? .bodySm : .monoSm)
@@ -68,6 +69,8 @@ struct HotkeyRecorder: View {
   private let takenMessage = "Taken by another app"
 
   private func startRecording() {
+    // A second monitor would replace this one's reference and leak it, still taking every key.
+    guard monitor == nil else { return }
     problem = nil
     hub.hotkeyListener = Hub.HotkeyListener(id: id, record: record)
     monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in

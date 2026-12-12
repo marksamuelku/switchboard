@@ -1,0 +1,149 @@
+# 0007. Ship self-signed with library validation off, strip quarantine in the cask, and tell profile windows apart by title
+
+- **Date:** 2026-12-12
+- **Status:** accepted
+
+## Context
+
+`0001` plans to ship for free: one self-made signing certificate, a Homebrew tap and Sparkle 2
+updates. `PRODUCT.md` also says switch behavior handles browsers "per profile window, not per
+app". Before features depend on either, spike #4 checked both with a throwaway app,
+`dev.marksamuelku.SlashieSpike`. The app had the hardened runtime, the Apple Events entitlement,
+an embedded Sparkle framework and versions 0.0.1 to 0.0.3. Versions on the machine: macOS 27.2.1
+(26B131), Xcode 27.2, Homebrew 7.0.20, Sparkle 2.10.1, Chrome 158.0.8127.108 and Edge
+158.0.4370.61. The browsers ran with throwaway user data directories. Brave isn't installed:
+it is the same Chromium code, unverified.
+
+### 1. Stable self-signed signing
+
+The certificate is RSA 2048 with the code-signing extended key usage, valid for ten years. It was
+made with `openssl req -x509` and imported into a keychain without being trusted, as it will be
+on users' Macs (`security find-identity` lists it as `CSSMERR_TP_NOT_TRUSTED`). `codesign` signs
+with an untrusted identity when given its hash and `--keychain`, and Apple's timestamp server
+timestamps it.
+
+- Every build signed with it gets the same designated requirement:
+  `identifier "dev.marksamuelku.SlashieSpike" and certificate leaf = H"<certificate SHA-1>"`.
+  0.0.2 passes `codesign --verify -R` against 0.0.1's requirement. An ad-hoc build's requirement
+  is its `cdhash`, which changes with every build.
+- With the hardened runtime, the app crashes at launch on its own Sparkle framework, though both
+  carry the same signature: `not valid for use in process: mapping process and mapped file
+  (non-platform) have different Team IDs`. A self-signed certificate has no Team ID. The
+  `com.apple.security.cs.disable-library-validation` entitlement fixes it.
+- An Xcode build signed ad-hoc carries `com.apple.security.get-task-allow`. Re-signing with an
+  explicit entitlements file drops it.
+- An Accessibility grant made to 0.0.1, checked after replacing it with 0.0.2: see "Checked with
+  the maintainer".
+
+### 2. Homebrew tap
+
+The test used a local tap with a `file://` URL, the same download path a GitHub release URL takes
+in Homebrew.
+
+- Homebrew quarantines every cask download: the installed app carries `com.apple.quarantine`
+  `0181`, from agent "Homebrew Cask". `spctl --assess` rejects the app, and `syspolicy_check
+  distribution` names the missing notarization ticket.
+- `--no-quarantine` is gone: `brew install --cask --no-quarantine` fails with
+  `Error: invalid option: --no-quarantine`.
+- A `postflight` block running `xattr -dr com.apple.quarantine` on the app still works: the app
+  installs with no quarantine attribute. `brew style` objects (`Cask/InstallSteps: Casks must
+  use postflight_steps instead of postflight`), and `postflight_steps` has no step that removes
+  an attribute. The block still runs in third-party taps, which `brew style` doesn't gate.
+- `brew upgrade` carries approval forward when the signature matches. When the installed app has
+  no quarantine attribute, or the user approved it, and the new app satisfies the old app's
+  designated requirement, Homebrew sets the user-approved bit on the new app: 0.0.1 without
+  quarantine upgraded to 0.0.2 with `01c1`. When the user never approved the old app, the new one
+  stays `0181`, and Gatekeeper checks it on its next open.
+- What Gatekeeper shows on first open: see "Checked with the maintainer".
+
+### 3. Sparkle 2 on a self-signed app
+
+The key was made with `generate_keys --account slashie-spike`, and the appcast with
+`generate_appcast --ed-key-file`. The feed ran over HTTP on localhost with
+`NSAllowsLocalNetworking`.
+
+- With automatic checks and updates on, 0.0.1 found 0.0.2, installed it and relaunched as 0.0.2
+  within one second. Nothing asked anything. The updated app has no quarantine attribute and
+  keeps the same designated requirement.
+- Sparkle's helpers (`Installer.xpc`, `Downloader.xpc`, `Autoupdate`, `Updater.app`) are re-signed
+  with the certificate, inside out, before the framework and then the app, all with
+  `-o runtime`.
+- Whether grants and Gatekeeper approval survive an update of an installed, approved app: see
+  "Checked with the maintainer".
+
+### 4. Window to profile
+
+The test ran one Chromium process with two profiles. It read each window through Accessibility,
+addressed by the browser's process ID.
+
+- Once the browser knows more than one profile, a window's `AXTitle` ends with the profile's
+  display name. Chrome: `Beta page - Google Chrome - Contoso Client`. Edge: `Beta page - Microsoft
+  Edge - Contoso Client`. With one profile there is no suffix, and no doubt which profile it is.
+- The toolbar's profile button also names the profile, as its `AXDescription`. Chrome shows
+  `Contoso Client`, and Edge `Contoso Client Profile, Please sign in` or `Northwind Work Profile`.
+- A window keeps its old title until its page title changes. Windows open before a second profile
+  is added have no suffix until then.
+- The display name maps to its profile directory through `Local State`'s `profile.info_cache`,
+  which Slashie already reads. Two profiles with the same display name can't be told apart.
+- AppleScript can't do this. The `window` class in Chrome's and Edge's dictionaries has no
+  profile property (`sdef`).
+- Setting `AXMinimized` on one profile's window minimizes only that window. macOS hides whole
+  apps only, so one profile's window can't be hidden.
+
+### Checked with the maintainer
+
+Pending: the Accessibility grant across a replaced build, Gatekeeper's first-open dialog,
+"Open Anyway", and grants and approval across `brew upgrade` and a Sparkle update.
+
+## Decision
+
+The release workflow:
+
+- Builds the app ad-hoc with `xcodebuild`, then re-signs it with the stable certificate, inside
+  out: Sparkle's `Installer.xpc`; `Downloader.xpc` with `--preserve-metadata=entitlements`;
+  `Autoupdate`; `Updater.app`; the framework; the app. Every step uses `-o runtime --timestamp`.
+- Signs the app with an explicit entitlements file holding
+  `com.apple.security.automation.apple-events` and
+  `com.apple.security.cs.disable-library-validation`.
+- Checks the result against a pinned requirement with `codesign --verify --strict --deep -R`.
+  A certificate that changed by accident then fails the release instead of resetting every
+  user's grants.
+- Zips with `ditto -c -k --keepParent`, uploads the zip to the GitHub release, and signs it into
+  the appcast with `generate_appcast --ed-key-file`.
+- Keeps three secrets out of the repo: the certificate as a password-protected `.p12`, its
+  password, and Sparkle's private EdDSA key. The public EdDSA key goes in `SUPublicEDKey`.
+
+The cask, in `marksamuelku/homebrew-tap`, strips quarantine in a `postflight` block. Without it,
+every new user meets Gatekeeper's notarization refusal (the "Checked with the maintainer"
+section records the exact dialog). After the first install, `brew upgrade` and Sparkle both keep
+the app approved.
+
+Switch behavior handles a browser profile's windows through Accessibility. It picks them by the
+display-name suffix of `AXTitle`, matched against `Local State`'s names. "Hide others"
+minimizes another profile's windows, and "Quit others" closes them.
+
+Rejected:
+
+- **No quarantine handling, leaving users to "Open Anyway"**: nothing for Homebrew to object to,
+  but every user meets a refusal and a trip to System Settings on first open.
+- **AppleScript for window to profile**: its window class has no profile.
+- **The toolbar's profile button**: it names the profile too, but finding it takes a walk of the
+  window's element tree. The title is one attribute read.
+
+## Consequences
+
+- With library validation off, the app loads any code signed by anyone. That is the cost of a
+  certificate with no Team ID. It ends when Developer ID (`PRODUCT.md`'s Later) brings a Team
+  ID.
+- Losing the certificate means a new designated requirement. Every user then loses their
+  Accessibility and Automation grants on the next update. The `.p12` needs a backup outside
+  GitHub.
+- The `postflight` block runs against a Homebrew style rule. A later Homebrew release may refuse
+  it; users then meet Gatekeeper's first-open refusal and use "Open Anyway".
+- `0001`'s Consequences line, "Whether the cask can avoid that, and whether Sparkle can replace a
+  self-signed app cleanly, is unverified", is answered here.
+- `PRODUCT.md` says "hide others (focus mode)" with "browsers are handled per profile window".
+  Proposed change: "browsers are handled per profile window, not per app: other profiles' windows
+  are minimized, or closed when quitting others". A Chromium profile can't be hidden on its own.
+- A window open since before a second profile was added has no suffix until its page title
+  changes. Until then, switch behavior misses it. A rename is likely the same, unverified.

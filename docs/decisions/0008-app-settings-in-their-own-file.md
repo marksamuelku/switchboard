@@ -42,8 +42,8 @@ Rejected:
 - **User defaults**: the platform's place for settings, with no file to manage, but a QA build
   with a throwaway home would read and write the person's real Slashie preferences.
 - **Turning `workspaces.json` into an object** (`{"settings": …, "workspaces": […]}`): one file,
-  isolated in QA, but it changes the top level every earlier build reads, which then sets the
-  file aside as unreadable.
+  isolated in QA, but the settings would travel with a copied workspaces file, and the file would
+  stop holding only workspaces, as `PRODUCT.md`'s Hard limits describe it.
 
 ## Consequences
 

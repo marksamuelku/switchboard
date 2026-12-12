@@ -33,8 +33,8 @@ Mockup: `docs/design/mockups/onboarding.html`. Uses the permission helper (`DESI
 - A window 720 pt wide, titled "Welcome to Slashie", `neutral-bg`, not resizable.
 - A header row: three step pills ("1 Overview", "2 Permissions & Browsers", "3 First Workspace")
   separated by chevrons, then "Skip Setup" (plain button) on the right. The current step's pill is
-  filled `primary` with `on-primary` text; the others are `surface-container` with an
-  `outline-variant` border. A pill can be clicked to go to its step.
+  `neutral-text` on `surface-container-lowest` with an `outline-variant` border, as a selected row
+  is; the others are `on-surface-variant` with no fill or border. A pill can be clicked to go to its step.
 - Under the header, "Step 1 of 3" in `label-sm`, then the step's content.
 - A footer: "Back" (secondary, disabled on step 1) and the primary "Continue", which reads "Finish
   Setup" on step 3. ↩ presses the primary button and esc does nothing.
@@ -99,7 +99,10 @@ Mockup: `docs/design/mockups/onboarding.html`. Uses the permission helper (`DESI
 
 A pure function decides it at launch:
 
-- It shows when onboarding isn't marked done and there are no workspaces.
+- It shows when onboarding isn't marked done and the workspaces file loaded with no problem and no
+  workspaces.
+- It never shows when the workspaces file couldn't be read: the file is kept aside and may hold
+  workspaces, and the hub's banner says so.
 - It never shows when the workspaces file already holds a workspace, done or not: a person who
   used Slashie before onboarding existed doesn't see it.
 - It never shows in a test run (the app hosting the tests).
@@ -152,14 +155,16 @@ needs them apart.
 - Step 3's template cards and "Start with a template or import your currently open apps and
   browser tabs." become New Workspace and Capture Current Session; the glossary avoids "import".
 - "Finish & Open Hub" becomes "Finish Setup".
+- The current step's pill isn't filled `primary`: `DESIGN.md` keeps `primary` for the one main
+  action per view, here Continue.
 - The mockup's window chrome is left out.
 
 ## Tests
 
 Unit tests over pure code:
 
-- When it shows: not done and no workspaces shows; a workspace in the file, or done, doesn't; a
-  test run doesn't.
+- When it shows: not done and no workspaces shows; a workspace in the file, or done, doesn't; an
+  unreadable workspaces file doesn't; a test run doesn't.
 - The Full Disk Access row's state: an EPERM refusal is Not granted; an EACCES refusal alone isn't;
   no `Local State` anywhere is Not needed yet; a read that succeeds is Granted.
 - The profile card's rows from detection results: profiles, an EPERM browser, a browser with
@@ -167,8 +172,8 @@ Unit tests over pure code:
 - Step navigation: Back disabled on step 1, the primary button's label on step 3.
 
 QA (no grants on a QA build): a fresh home with no settings file shows the window; the
-three steps, Back, Continue and the pills work; step 2 shows both rows not granted and the detected
-profiles; Skip Setup and Finish Setup open the hub, and the next launch doesn't show onboarding;
+three steps, Back, Continue and the pills work; step 2 shows Accessibility not granted, Full Disk
+Access "Not Needed Yet" and only "Safari · Default" (a throwaway home has no `Local State`); Skip Setup and Finish Setup open the hub, and the next launch doesn't show onboarding;
 New Workspace opens the sheet in the hub. QA doesn't press "Grant Access": the permission helper
 dims the person's screen around System Settings.
 

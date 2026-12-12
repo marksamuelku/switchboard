@@ -91,10 +91,10 @@ pt". Builds on `launch-groups.md` (groups as results) and `switch-behavior.md` (
 - A first row "Open Quick Switcher" with the hotkey recorder, as in the mockup, above the
   workspace rows.
 - Rebinding follows the workspace rules: a combo needs two of ⌃, ⌥ and ⌘; a combo a workspace
-  holds is refused with "Used by <workspace>"; a combo another app holds shows "Taken" and keeps
-  the old binding, tried again every 10 s.
-- A workspace can't take the quick switcher's combo: it is refused with "Used by the quick
-  switcher".
+  holds is refused with "<combo> is already used by <workspace>."; a combo another app holds shows
+  "Taken by another app" and keeps the old binding, tried again every 10 s.
+- A workspace can't take the quick switcher's combo: it is refused with "<combo> is already used
+  by the quick switcher."
 - Clearing it leaves ⌘K in the hub as the only way to open the panel.
 
 ### ⌘K in the hub
@@ -107,6 +107,9 @@ pt". Builds on `launch-groups.md` (groups as results) and `switch-behavior.md` (
 - The quick switcher's hotkey is `quickSwitcherHotkey` in `settings.json`, in the same JSON shape
   as a workspace's hotkey: key code, modifier mask and key name, or `null` once cleared. Absent
   means ⌃⌥Space (record 0008).
+- When the settings file has no `quickSwitcherHotkey` and a workspace already holds ⌃⌥Space (set
+  before the switcher existed), the workspace keeps it and the switcher starts cleared, saved as
+  `null`. Settings › Shortcuts shows the switcher's row empty, ready to record.
 
 ## Edge cases
 
@@ -148,7 +151,8 @@ Unit tests over pure code:
 - A workspace or group with nothing enabled is disabled.
 - Selection moves skip disabled rows and stop at the ends.
 - The quick switcher's hotkey decodes from the settings file, defaults to ⌃⌥Space when absent,
-  stays cleared when `null`, and a workspace can't take its combo.
+  stays cleared when `null`, starts cleared when absent and a workspace holds ⌃⌥Space, and a
+  workspace can't take its combo.
 
 QA (no grants on a QA build): ⌘K in the hub opens the panel; typing filters; ↑↓, ↵ and esc work;
 a workspace result opens it with the toast; a group result opens only the group; Settings ›

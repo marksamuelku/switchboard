@@ -23,9 +23,10 @@ Mockup: `docs/design/mockups/launch-groups.html`. This spec also defines the sto
   workspace with three groups that each have tabs opens three browser windows.
 - The inspector's Browser Profile card line "Opens the workspace’s tabs in one new window of this
   profile." becomes "Opens each launch group’s tabs in one new window of this profile."
-- Unverified: record 0005 checked one `--new-window` launch at a time. Three launches of the same
-  profile started together may merge into fewer windows; the build ticket checks it and, if they
-  do, starts each after the previous one's launch returns.
+- The groups' tab windows launch one after another, each once the previous launch returns: record
+  0005 checked one `--new-window` launch at a time, and `layout-restore.md` tells each group's new
+  window apart by launching it alone. Unverified: that sequential launches give one window each;
+  the build ticket checks it.
 - A group can target a display. Its apps' windows open on that display, as `layout-restore.md`
   says.
 
@@ -58,7 +59,11 @@ Mockup: `docs/design/mockups/launch-groups.html`. This spec also defines the sto
   and the buttons "Delete Group" (destructive) and "Cancel". The items move to the end of the
   group above, or, for the first group, to the start of the group below. A group with no items
   is deleted without asking.
-- Deleting the second-to-last group leaves one group, and the group UI goes away.
+- Deleting the second-to-last group leaves one group, and the group UI goes away. That group's
+  target display is cleared with it: with no group header, nothing would show or change it.
+- The Workspace menu has a "Launch Groups" submenu for the selected workspace with two or more
+  groups: one submenu per group, holding "Launch Group", "Rename…", "Move Up", "Move Down" and
+  "Delete Group…", as its header's context menu does.
 
 ### Moving items between groups
 

@@ -92,8 +92,9 @@ the apps to hide or quit and the windows to minimize or close.
 1. Other profiles are the browser profiles of every other workspace, minus the opening
    workspace's own profile.
 2. For a Chromium browser that knows more than one profile, a window belongs to a profile when its
-   title ends with " - " followed by that profile's display name, the name `Local State` gives
-   the profile directory. When several names match, the longest wins.
+   title ends with the whole ending the browser adds: " - ", the browser's name, " - ", then that
+   profile's display name, the name `Local State` gives the profile directory. Record 0007 saw
+   " - Google Chrome - <name>" and " - Microsoft Edge - <name>"; Brave's ending is unverified.
 3. A Chromium browser that knows only one profile adds no suffix: all its windows belong to that
    profile.
 4. A display name two of the browser's profiles share matches neither: their windows are left
@@ -155,16 +156,20 @@ Unit tests over the pure function, one case per rule:
 - Profile windows: another workspace's profile is minimized (hide) or closed (quit); the opening
   workspace's and an unused profile's windows are left; a window with no suffix in a browser with
   two profiles is left; a one-profile browser's windows all belong to its profile; a shared
-  display name matches neither; the longest matching name wins.
+  display name matches neither; a page title that ends in " - <name>" without the browser's name
+  before it matches nothing.
 - Without Accessibility: Hide Others gives nothing; Quit Others gives the apps and no windows.
 - The effective behavior is the override, else the default; an unknown stored value decodes as no
   override.
 
 QA (no grant on a QA build): the Settings picker and its Accessibility note, the inspector picker
-and its default label, Quit Others quitting a test app another workspace lists (a normal quit, no
-Accessibility needed), and Hide Others hiding nothing without the grant.
+and its default label, and Hide Others hiding nothing without the grant. QA doesn't run Quit Others:
+it matches apps by bundle identifier across the Mac, so it would also quit the person's own copy.
 
 ## Manual checklist for the maintainer
+
+- Without Accessibility, Quit Others quits a test app another workspace lists (a normal quit), and
+  leaves browser windows open.
 
 With Accessibility granted to the build, two workspaces on two Chrome profiles:
 

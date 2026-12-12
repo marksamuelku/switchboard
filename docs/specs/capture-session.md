@@ -17,7 +17,7 @@ Mockup: `docs/design/mockups/capture-session.html`. Builds on `launch-groups.md`
   picked browser profile.
 - Into an existing workspace: checked apps it doesn't list yet and checked tabs it doesn't have
   yet are added to the group the person picks; apps it already lists keep their place and get the
-  new frame. Nothing is removed.
+  new frame when one was read, and keep their saved frame when none was. Nothing is removed.
 - Window frames need Accessibility; reading a browser's tabs needs Automation of that browser,
   which macOS asks for the first time; telling one profile's windows from another's needs
   Accessibility. Each missing grant costs only its part of the capture, with a note.
@@ -76,7 +76,8 @@ A sheet at most 672 pt wide, titled "Capture Current Session" (`headline-md`) wi
   - When the picked workspace already has a profile, the picker is fixed to it: a workspace has one
     profile, and changing it would move its saved tabs to another. With no window of that profile
     open, the section says "No window of Chrome · Acme Work is open."
-  - A tab whose address isn't an http or https page (a new tab page, `chrome://settings`) is
+  - A tab whose address Add Tab would refuse (`TabItem.validatedURL`: not an http or https page,
+    such as a new tab page or `chrome://settings`, or one carrying a user name or password) is
     listed dimmed, unchecked and disabled, with "Not a web page".
   - A tab the picked workspace already has (same URL) says "In workspace" and is unchecked.
 - **Save window positions** checkbox, on by default, under the lists. Off, no frame is saved or
@@ -105,6 +106,10 @@ A sheet at most 672 pt wide, titled "Capture Current Session" (`headline-md`) wi
 - Automation refused for a browser (error -1743): its profiles show "Slashie isn’t allowed to read
   <browser>’s tabs. Turn it on in System Settings › Privacy & Security › Automation."
 - No Chromium window open: the Tabs section says "No Chrome, Brave or Edge window is open."
+- A browser whose `Local State` is refused or missing has no profile names, so its tabs aren't
+  read and no Apple Events are sent to it. Refused with EPERM, it shows "Slashie needs Full Disk
+  Access to read this browser’s profiles." with "Open System Settings", which opens the permission
+  helper for Full Disk Access; otherwise "Couldn’t read <browser>’s profiles."
 
 ### Saving
 
@@ -157,19 +162,22 @@ tab items, and the profile is the workspace's `browserProfile`.
 Unit tests over pure code:
 
 - Merging a capture into an existing workspace: a new app is added to the picked group with its
-  frame; an app already listed keeps its group and place and gets the new frame; "Save window
-  positions" off leaves frames as they were; a tab with a URL already in the workspace is skipped;
+  frame; an app already listed keeps its group and place and gets the new frame; an app already
+  listed and read with no frame keeps its saved one; "Save window positions" off leaves frames as
+  they were; a tab with a URL already in the workspace is skipped;
   nothing is removed.
 - A new workspace from a capture: one group, the picked profile, the checked items in order.
-- Default checks: Finder unchecked, non-web tabs disabled, tabs already in the workspace unchecked.
+- Default checks: Finder unchecked; non-web tabs and tabs with a user name or password disabled;
+  tabs already in the workspace unchecked.
 - The profile picker's default: the workspace's own profile, else the frontmost window's, else
   None.
 - Joining AppleScript windows to Accessibility windows by bounds, with the title tie-break, on
   recorded inputs.
 
 QA (no grants on a QA build): the sheet opens from the File menu and the quick switcher, lists
-running apps with "Position needs Accessibility", shows the Accessibility note in Tabs, saves a
-new workspace from checked apps, and updates an existing one without removing anything. The
+running apps with "Position needs Accessibility", shows "Couldn’t read <browser>’s profiles." in
+Tabs (a throwaway home has no `Local State`, so no Apple Events reach the person's browsers), saves
+a new workspace from checked apps, and updates an existing one without removing anything. The
 Automation prompt is left to the checklist: it is a system dialog.
 
 ## Manual checklist for the maintainer

@@ -37,14 +37,10 @@ struct HubView: View {
       }
     }
     .overlay(alignment: .bottomTrailing) {
-      if let toast = hub.toast {
+      if let toast = hub.toast, !toast.floats {
         OpenToastView(toast: toast)
           .padding(24)
           .transition(.move(edge: .bottom).combined(with: .opacity))
-          .task(id: toast.id) {
-            // A newer toast cancels this wait; only an uncancelled one dismisses.
-            if (try? await Task.sleep(for: .seconds(3))) != nil { hub.toast = nil }
-          }
       }
     }
     .animation(.easeOut(duration: 0.18), value: hub.toast?.id)
@@ -229,7 +225,7 @@ private struct SidebarRow: View {
   }
 }
 
-private struct OpenToastView: View {
+struct OpenToastView: View {
   let toast: Hub.OpenToast
 
   var body: some View {

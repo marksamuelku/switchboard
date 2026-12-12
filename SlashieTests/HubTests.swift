@@ -84,7 +84,8 @@ import Testing
     #expect(hub.nameError == .duplicate)
   }
 
-  @Test func `a refused typed name stops selecting another workspace and asking to delete`() throws
+  @Test func `a refused typed name stops selecting another workspace, deleting and creating one`()
+    throws
   {
     let initech = try #require(hub.selectedWorkspace)
     let acme = try #require(hub.store.workspaces.first)
@@ -93,9 +94,11 @@ import Testing
     hub.select(acme.id)
     hub.moveSelection(by: -1)
     hub.requestDeletion(of: acme)
+    hub.requestNewWorkspace()
 
     #expect(hub.selection == initech.id)
     #expect(hub.pendingDeletion == nil)
+    #expect(!hub.isCreatingWorkspace)
     #expect(hub.nameDraft == "acme")
     #expect(hub.nameError == .duplicate)
   }
@@ -180,6 +183,15 @@ import Testing
     hub.requestDeletion(of: initech)
 
     #expect(hub.pendingDeletion?.name == "Hooli")
+  }
+
+  @Test func `asking for a new workspace saves a typed name first`() {
+    hub.nameDraft = "Hooli"
+
+    hub.requestNewWorkspace()
+
+    #expect(hub.isCreatingWorkspace)
+    #expect(hub.selectedWorkspace?.name == "Hooli")
   }
 
   @Test(arguments: [

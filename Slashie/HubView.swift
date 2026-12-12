@@ -26,7 +26,7 @@ struct HubView: View {
     }
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Button("New Workspace", systemImage: "plus") { hub.isCreatingWorkspace = true }
+        Button("New Workspace", systemImage: "plus") { hub.requestNewWorkspace() }
           .help("New Workspace (⌘N)")
       }
       ToolbarItem(placement: .primaryAction) {
@@ -152,7 +152,7 @@ struct HubView: View {
       } description: {
         Text("A workspace opens one job’s apps and tabs in one click.")
       } actions: {
-        Button("New Workspace") { hub.isCreatingWorkspace = true }
+        Button("New Workspace") { hub.requestNewWorkspace() }
           .buttonStyle(PrimaryButtonStyle())
       }
     } else {

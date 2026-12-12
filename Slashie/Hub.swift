@@ -184,6 +184,12 @@ final class Hub {
   }
 
   /// Does nothing while the name field holds a refused name, so the typed text and its error stay.
+  func requestNewWorkspace() {
+    guard commitName() else { return }
+    isCreatingWorkspace = true
+  }
+
+  /// Does nothing while the name field holds a refused name, so the typed text and its error stay.
   func requestDeletion(of workspace: Workspace) {
     guard commitName() else { return }
     pendingDeletion = store.workspaces.first { $0.id == workspace.id }

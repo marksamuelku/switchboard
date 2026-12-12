@@ -92,6 +92,7 @@ import Testing
       Issue.record("expected .unreadable, got \(String(describing: store.problem))")
       return
     }
+    #expect(aside.lastPathComponent.hasPrefix("workspaces-unreadable-"))
     #expect(try Data(contentsOf: aside) == garbage)
 
     store.workspaces.append(Workspace(name: "Acme", icon: "briefcase"))

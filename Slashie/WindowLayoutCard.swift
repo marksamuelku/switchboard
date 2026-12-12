@@ -44,8 +44,8 @@ struct WindowLayoutCard: View {
           Button("Forget Layout") { hub.requestLayoutForget(of: workspace) }
         }
       }
-      .buttonStyle(SecondaryButtonStyle())
     }
+    .buttonStyle(SecondaryButtonStyle())
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(12)
     .background(Color(.surfaceContainerLowest), in: .rect(cornerRadius: 6))

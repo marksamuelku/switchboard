@@ -26,7 +26,7 @@ struct HubView: View {
     }
     .toolbar {
       ToolbarItem(placement: .primaryAction) {
-        Button("New Workspace", systemImage: "plus") { hub.isCreatingWorkspace = true }
+        Button("New Workspace", systemImage: "plus") { hub.requestNewWorkspace() }
           .help("New Workspace (⌘N)")
       }
       ToolbarItem(placement: .primaryAction) {
@@ -80,8 +80,21 @@ struct HubView: View {
   @ViewBuilder private var inspector: some View {
     if let workspace = hub.selectedWorkspace {
       ScrollView {
-        BrowserProfileCard(browserProfile: hub.binding(for: workspace).browserProfile)
-          .padding(16)
+        VStack(alignment: .leading, spacing: 16) {
+          HStack(alignment: .firstTextBaseline) {
+            Text("Hotkey").font(.titleMd).foregroundStyle(Color(.neutralText))
+            Spacer()
+            // One per workspace: selecting another while it listens ends the recording, which
+            // would otherwise land on the workspace it started for.
+            HotkeyRecorder(workspace: workspace, hub: hub)
+              .id(workspace.id)
+          }
+          .padding(12)
+          .background(Color(.surfaceContainerLowest), in: .rect(cornerRadius: 6))
+          .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(.outlineVariant)))
+          BrowserProfileCard(browserProfile: hub.binding(for: workspace).browserProfile)
+        }
+        .padding(16)
       }
       .background(Color(.surfaceContainerLow))
     } else {
@@ -152,7 +165,7 @@ struct HubView: View {
       } description: {
         Text("A workspace opens one job’s apps and tabs in one click.")
       } actions: {
-        Button("New Workspace") { hub.isCreatingWorkspace = true }
+        Button("New Workspace") { hub.requestNewWorkspace() }
           .buttonStyle(PrimaryButtonStyle())
       }
     } else {

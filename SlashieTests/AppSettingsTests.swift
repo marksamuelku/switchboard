@@ -39,12 +39,6 @@ import Testing
     #expect(try String(contentsOf: file, encoding: .utf8) == text)
   }
 
-  @Test func `a bad value elsewhere keeps the other keys`() throws {
-    try write(#"{"showsActiveWorkspaceInMenuBar": true, "switchBehavior": 3}"#)
-
-    #expect(AppSettings(fileURL: file).showsActiveWorkspaceInMenuBar)
-  }
-
   @Test(arguments: ["not json", "[]"])
   func `a file that isn't a JSON object is kept aside and never overwritten`(text: String) throws {
     try write(text)

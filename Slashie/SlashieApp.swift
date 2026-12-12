@@ -16,7 +16,7 @@ struct SlashieApp: App {
     }
     .commands {
       CommandGroup(replacing: .newItem) {
-        Button("New Workspace") { hub.isCreatingWorkspace = true }
+        Button("New Workspace") { hub.requestNewWorkspace() }
           .keyboardShortcut("n")
           .disabled(hub.isPresenting)
       }

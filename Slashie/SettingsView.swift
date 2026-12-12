@@ -43,13 +43,6 @@ private struct BrowserProfilesSettings: View {
 
       ScrollView {
         VStack(spacing: 0) {
-          if browsers.isEmpty {
-            ProfileRow(
-              symbol: "magnifyingglass", title: "No Chrome, Brave or Edge Profiles Found",
-              detail: "Install or open one to give workspaces their own browser profile.",
-              dimmed: true, usedBy: [])
-            Divider().overlay(Color(.outlineVariant))
-          }
           ForEach(browsers, id: \.browser) { detected in
             switch detected.profiles {
             case .success(let profiles):
@@ -71,11 +64,20 @@ private struct BrowserProfilesSettings: View {
             }
           }
           ProfileRow(
-            symbol: "safari", title: "Safari · Default", detail: "Default Profile · URLs only",
+            symbol: "safari", title: "Safari", detail: "Default profile · URLs only",
             dimmed: true, usedBy: workspaces(using: .safari))
         }
         .background(Color(.surfaceContainerLowest), in: .rect(cornerRadius: 6))
         .overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color(.outlineVariant)))
+        if browsers.isEmpty {
+          Text(
+            "No Chrome, Brave or Edge profiles found. Install or open one to give workspaces their own browser profile."
+          )
+          .font(.bodySm)
+          .foregroundStyle(Color(.onSurfaceVariant))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.top, 12)
+        }
       }
     }
     .padding(24)
@@ -140,7 +142,7 @@ private struct ProfileRow: View {
         .foregroundStyle(Color(.neutralText))
         .lineLimit(1)
       Text(detail)
-        .font(.system(size: 12, weight: .medium, design: .monospaced))
+        .font(.bodySm)
         .foregroundStyle(Color(.onSurfaceVariant))
         .lineLimit(1)
     }

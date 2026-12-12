@@ -135,6 +135,9 @@ struct HubView: View {
             Text("\(hub.store.workspaces.count)").font(.monoSm)
           }
           .foregroundStyle(Color(.onSurfaceVariant))
+          // The section header ignores row insets; this lines it up with the rows' edges.
+          .padding(.leading, 10)
+          .padding(.trailing, 22)
           .id(Self.sidebarHeader)
         }
       }

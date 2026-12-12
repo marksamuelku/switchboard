@@ -171,11 +171,16 @@ The release workflow:
 The cask lives in `marksamuelku/homebrew-tap`. This spike created it; its tree holds only a
 README, and its history keeps the spike's cask commits. The cask strips quarantine with the
 `postflight_steps` `run` step above. `brew upgrade` then keeps the app approved, and Sparkle's
-updates arrive unquarantined. Install instructions use the full name,
+updates arrive unquarantined. The cask sets `auto_updates true`, so `brew upgrade` leaves an app
+Sparkle already updated alone instead of reinstalling the cask's version over it; only
+`brew upgrade --greedy` replaces it. From Homebrew's source, not run: without it, any recorded
+version that differs from the tap's counts as outdated, so an app Sparkle moved past the tap gets
+the older version back. Install instructions use the full name,
 `brew install --cask marksamuelku/tap/slashie`, which also trusts the cask.
 
-Switch behavior finds a browser profile's windows through Accessibility, by the display-name
-suffix of `AXTitle` matched against `Local State`'s names. "Hide others" minimizes other
+Switch behavior finds a browser profile's windows through Accessibility, by the whole ending the
+browser adds to `AXTitle`, ` - <browser> - <display name>`, matched against `Local State`'s
+names, so a "Work" profile never matches a "Client Work" window. "Hide others" minimizes other
 profiles' windows, and "Quit others" closes them: a Chromium profile can't be hidden on its own.
 
 Rejected:
@@ -206,3 +211,7 @@ Rejected:
 - `PRODUCT.md`'s switch behavior now says what "per profile window" means: hiding minimizes
   other profiles' windows, and quitting closes them.
 - A window whose title lacks the suffix is missed by switch behavior until its title updates.
+- Whether a signed-in profile's title ends in `Local State`'s `name`, rather than its Google
+  account's name, is open: the spike used signed-out scratch profiles, and never the
+  maintainer's own. The switch-behavior ticket checks it first. If the two differ, that profile's
+  windows are left alone with no error.

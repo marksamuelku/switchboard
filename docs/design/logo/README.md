@@ -65,9 +65,9 @@ No CMYK or Pantone values: nothing is printed yet.
 it for light and dark menu bars and for the highlighted state. At 16 pt, both @1x and @2x land on
 whole pixels.
 
-To use it, copy the folder into `Slashie/Assets.xcassets`. `actool` compiles it as a vector
-asset in template mode (checked in a throwaway catalog, not in the app). With generated asset
-symbols on (`project.yml` turns them on), it should be `.menuBarIcon` in code; not tried yet.
+The app builds from a copy, `Slashie/Assets.xcassets/MenuBarIcon.imageset`. `actool` compiles
+it as a vector asset in template mode, at 16 and 32 px. `project.yml` turns on generated asset
+symbols, so code uses it as `Image(.menuBarIcon)`: the menu bar item and the popover header.
 
 ## App icon
 

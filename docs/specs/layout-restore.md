@@ -1,0 +1,171 @@
+# Layout restore
+
+Covers `PRODUCT.md`: "Restores layout: the front window of each app, keyed by display, falling
+back to the main display, scaled to fit, when that display is missing. A layout is saved by
+capturing, or by "Save Window Layout" from the apps that are running. Needs the Accessibility
+permission; without it, launching still works and layout and hiding are turned off with a note."
+
+Mockup: `docs/design/mockups/hub.html`, the inspector. Builds on the stored shape in
+`launch-groups.md`.
+
+## End state
+
+- Each app item can have a saved frame: the size and position of the app's front window, and the
+  display it was on.
+- Opening a workspace or a launch group places the front window of each app that has a saved
+  frame, once the app has a window.
+- A saved frame is placed on its own display when that display is connected. When it isn't, the
+  window goes to the main display, scaled down to fit.
+- When the item's group targets a display, the window goes to that display instead, scaled down
+  to fit: the group's display wins over the saved frame's.
+- An app with no saved frame in a group that targets a display has its front window moved to that
+  display, keeping its size (scaled down to fit), centred.
+- A group's tabs window, in a group that targets a display, is moved to that display the same
+  way.
+- Frames are saved two ways: by "Save Window Layout" in the inspector, and by capturing into a
+  workspace (`capture-session.md`).
+- Without the Accessibility permission, apps and tabs open as they do today, nothing is placed,
+  and the inspector says why.
+
+## What the person sees and does
+
+### The inspector's Window Layout card
+
+A card under the Browser Profile card, in the inspector's card style:
+
+- Title "Window Layout" (`title-md`), then the description "Places each app’s front window where
+  it was saved." (`body-sm`, `on-surface-variant`).
+- A status line in `mono-sm`: "3 of 4 apps have a saved position", or "No saved positions yet"
+  when none has one.
+- "Save Window Layout" (secondary button): reads the front window of each of the workspace's apps
+  that is running and has a window, and saves its frame. Apps that aren't running keep the frame
+  they had, if any.
+- After saving, the status line reads "Saved 3 apps. 1 wasn’t running." for about 3 s, then goes
+  back to the count. "Saved 3 apps." when every app was running.
+- "Forget Layout" (secondary button, shown only when an app has a saved frame) removes every saved
+  frame in the workspace after asking: "Forget the window layout of “<workspace>”?", text "Its apps
+  will open wherever they open on their own.", buttons "Forget Layout" and "Cancel".
+- The same two commands are in the Workspace menu: "Save Window Layout" and "Forget Window
+  Layout…".
+
+### Without Accessibility
+
+- The card's status line is replaced by the note "Window layout and hiding need Accessibility.
+  Apps and tabs still open without it." with a warning symbol, and an "Open System Settings"
+  button that opens the permission helper for Accessibility.
+- "Save Window Layout" is disabled, with the tooltip "Needs Accessibility". "Forget Layout" stays
+  enabled.
+- The card checks the permission again whenever Slashie becomes active, so the note goes once the
+  person grants it.
+- Opening a workspace without the permission places nothing and shows no extra message: the card
+  already says why.
+
+### Opening
+
+- After an app is opened (or brought forward, when it was running), Slashie waits up to 10 s for
+  it to have a front window, then sets that window's position and size.
+- An app that shows no window in 10 s is skipped, with no failure mark: some apps open with no
+  window by design.
+- A window in full screen or minimized is left alone.
+- A window that refuses the size (a fixed-size window) still gets the position.
+- The front window is the app's main window, else its focused window, else its first window.
+
+## Data
+
+An app item gains an optional `frame`:
+
+```json
+"app": {
+  "url": "file:///Applications/Slack.app/", "name": "Slack", "opens": [], "note": "",
+  "frame": {
+    "display": { "id": "37D8832A-2D66-02CA-B9F7-8F30A301B230", "name": "Studio Display" },
+    "displaySize": { "width": 2560, "height": 1440 },
+    "x": 1280, "y": 25, "width": 1280, "height": 1390
+  }
+}
+```
+
+- `x` and `y` are the window's top-left corner, in points, relative to the top-left corner of its
+  display's full frame. `displaySize` is that display's full size when the frame was saved.
+- Frames are stored and computed in the top-left, y-down coordinates Accessibility uses. Screen
+  frames from `NSScreen` are flipped into them once, where they are read.
+- `display` has the same shape as a launch group's target display (`launch-groups.md`).
+- A frame that can't be decoded is dropped on load, leaving the item without one.
+- No frame is stored for a group's tabs window.
+
+## Placement
+
+A pure function decides where a window goes, given the saved frame (or the window's current size
+when there is none), the group's target display, and the connected displays with their full and
+visible frames. It returns the frame to set, or nothing.
+
+1. The display: the group's target display if it is connected; else the saved frame's display if
+   it is connected; else the main display.
+2. On the saved frame's own display: the saved offset from the display's top-left corner,
+   unscaled. A display moved in the arrangement keeps its windows' offsets.
+3. On any other display: the scale is the smaller of 1, the visible width over the saved display's
+   width, and the visible height over the saved display's height. Size and offset are multiplied
+   by it, and the offset is taken from the visible frame's top-left. A window is never scaled up.
+4. No saved frame, with a target display: the window's current size, scaled as above when larger
+   than the visible frame, centred in the visible frame.
+5. No saved frame and no target display: nothing.
+6. In every case, the result is moved, then shrunk if still needed, to lie inside the display's
+   visible frame, so a window never lands under the menu bar or the Dock.
+
+## Edge cases
+
+- Two displays with the same name are told apart by their UUID.
+- An app listed in two groups of one workspace can't happen: an app is one item, in one group.
+- An app with several windows: only the front window is placed (`PRODUCT.md`'s "Restore more than
+  each app's front window" is under What it won't do).
+- An app that is already running with its window on the right display at the right frame is set
+  anyway; setting the same frame is harmless.
+- A group's tabs window: the browser's window list is read right before that group's own launch,
+  and the new window is the one that wasn't in it, looked for for up to 10 s. The next group's
+  launch waits until this window shows or the 10 s run out (`launch-groups.md`), so one group's
+  window is never taken for another's. When none appears, or more than one does (a browser
+  restoring its last session), nothing is moved.
+- Save Window Layout on a workspace whose browser is one of its apps saves that browser's front
+  window like any app's.
+
+## Out of scope
+
+- A per-workspace "Restore Window Layout" toggle (in the mockup). A workspace with no saved frames
+  places nothing; "Forget Layout" is the way back.
+- Saving a frame for the tabs window of a group.
+- Restoring more than one window per app, Spaces, or full-screen state.
+- Saving the layout automatically when another workspace opens.
+
+## Differences from the mockup
+
+- The mockup's "Restore Window Layout" toggle becomes the Window Layout card.
+- The mockup's "Last Opened" and "Session isolated" lines are left out: `PRODUCT.md` doesn't list
+  them.
+
+## Tests
+
+Unit tests over pure code, in the test file named for the source file that holds it:
+
+- Placement: on the saved display; on the saved display after it moved in the arrangement; display
+  missing, so the main display, scaled; the group's target display, scaled; a window larger than
+  the visible frame, shrunk; a smaller display never scales a window up; no saved frame with a
+  target, centred; no saved frame and no target, nothing.
+- Flipping an `NSScreen` frame into top-left coordinates, with a second display above and to the
+  left of the main one.
+- Decoding an app item without `frame`, with one, and with a malformed one (dropped, item kept).
+- The status line's counts and the "Saved 3 apps. 1 wasn’t running." message.
+
+QA (no grant on a QA build): the inspector shows the Accessibility note and its button, Save
+Window Layout is disabled, opening a workspace still opens its apps and tabs, Forget Layout asks
+and clears.
+
+## Manual checklist for the maintainer
+
+With Accessibility granted to the build:
+
+- Save Window Layout with two apps on two displays, quit both, open the workspace: both windows
+  come back at their frames.
+- Unplug the second display and open again: its app's window comes back on the main display,
+  scaled down, inside the visible frame.
+- Set a group's target display and Launch Group: its apps' windows and its tabs window move there.
+- An app that opens with no window (a menu bar app) is skipped without a mark.

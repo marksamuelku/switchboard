@@ -31,7 +31,8 @@ or a quick switcher.
   one. A group can target a display. The browser profile belongs to the workspace: each group's
   tabs open as one window in it.
 - Restores layout: the front window of each app, keyed by display, falling back to the main
-  display, scaled to fit, when that display is missing. Needs the Accessibility permission;
+  display, scaled to fit, when that display is missing. A layout is saved by capturing, or by
+  "Save Window Layout" from the apps that are running. Needs the Accessibility permission;
   without it, launching still works and layout and hiding are turned off with a note.
 - Handles the workspace being left, by one setting, "When opening a workspace": keep others
   open (default), hide others (focus mode) or quit others (a normal quit, never forced). A

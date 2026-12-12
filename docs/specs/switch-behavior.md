@@ -1,0 +1,183 @@
+# Switch behavior
+
+Covers `PRODUCT.md`: "Handles the workspace being left, by one setting, "When opening a
+workspace": keep others open (default), hide others (focus mode) or quit others (a normal quit,
+never forced). A global default with a per-workspace override. Apps in both workspaces are left
+alone; browsers are handled per profile window, not per app: hiding minimizes other profiles'
+windows, and quitting closes them." Also the Settings line's "the "When
+opening a workspace" default".
+
+Who "others" are (maintainer, 2026-12-12, in #114's session): the apps and profile windows of
+every other workspace, as the glossary's Focus mode says ("Hiding the apps of other workspaces"),
+not only the workspace being left. Launch Group never applies switch behavior.
+
+Decision on PR #93, record 0007: "Hide others" minimizes the other
+profiles' windows; "Quit others" closes them. A profile's windows are found through Accessibility
+by the profile-name suffix of the window title.
+
+Mockups: `docs/design/mockups/settings.html` (General), `docs/design/mockups/hub.html` (the
+inspector's "Focus Mode on Launch"). Builds on the stored shape in `launch-groups.md`.
+
+## End state
+
+- Settings › General has a "When opening a workspace" picker: Keep Others Open (the default),
+  Hide Others, Quit Others.
+- Each workspace's inspector has the same choice with a fourth option, "Use Default", which is
+  what every workspace starts with.
+- Opening a whole workspace applies its behavior: its own override, else the global default.
+- "Others" are the apps and browser profile windows of every other workspace, not every running
+  app. An app no workspace lists is never touched.
+- An app the opening workspace lists, turned on or off, is left alone, even when another
+  workspace lists it too.
+- Hide Others hides the other workspaces' apps, and minimizes the windows of the browser profiles
+  other workspaces use.
+- Quit Others quits the other workspaces' apps with a normal quit, never forced, and closes the
+  windows of the browser profiles other workspaces use.
+- A browser is never hidden or quit as an app: it is handled per profile window.
+- Launch Group never hides or quits anything.
+- Without Accessibility, Hide Others hides nothing, and Quit Others quits apps but leaves browser
+  windows open. Settings and the inspector say so.
+
+## What the person sees and does
+
+### Settings › General
+
+- A row labelled "When opening a workspace", with a pop-up picker: "Keep Others Open", "Hide
+  Others", "Quit Others".
+- Under it, the description "Others are the apps and browser profile windows of your other
+  workspaces. Apps a workspace shares are left alone." (`body-sm`, `on-surface-variant`).
+- With Hide Others or Quit Others picked and no Accessibility grant, a note follows: "Hiding and
+  closing browser windows need Accessibility." with a warning symbol and an "Open System
+  Settings" button that opens the permission helper for Accessibility. The note goes when the
+  grant arrives (checked whenever Slashie becomes active).
+- The row sits in the General tab, under "Launch Slashie at Login" and "Show Active Workspace in
+  Menu Bar", in its own section titled "Switching". Settings has no General tab today: the first
+  ticket that needs it adds it, after Browser Profiles and before Shortcuts, as in the mockup.
+
+### The inspector
+
+- A card titled "When Opening This Workspace", with a pop-up picker: "Use Default (Keep Others
+  Open)", where the parenthesis names the current global default, then a divider, then "Keep
+  Others Open", "Hide Others", "Quit Others".
+- The same Accessibility note as in Settings shows under it when the effective behavior is Hide
+  Others or Quit Others and the grant is missing.
+
+### Opening
+
+- Applies to Open Workspace from the editor, ⌘O, the menu bar popover, a workspace's hotkey and
+  the quick switcher's workspace results.
+- Others are hidden or quit right after the open starts, in the same step.
+- Quit Others asks each app to quit as the Dock's Quit does. An app that asks about unsaved work
+  stays open until the person answers; Slashie doesn't wait for it or report it.
+- Closing a browser window presses the window's close button, so the browser's own "close all
+  tabs?" prompt, if it has one on, still asks.
+- The toast is unchanged: it counts what opens, not what was hidden or quit.
+
+## Who is touched
+
+A pure function decides it, from the opening workspace, every workspace, the running apps (bundle
+id, process id), and the browser windows read through Accessibility (browser, title). It returns
+the apps to hide or quit and the windows to minimize or close.
+
+### Apps
+
+1. Candidates are the enabled app items of every workspace except the opening one, matched to
+   running apps by bundle identifier (read from each item's bundle).
+2. Remove any app the opening workspace lists, turned on or off.
+3. Remove every browser: Chrome, Brave, Edge and Safari, whether listed as an app or not.
+4. Remove Slashie itself.
+5. Finder is hidden by Hide Others but never quit: quitting it only relaunches it.
+
+### Browser profile windows
+
+1. Other profiles are the browser profiles of every other workspace, minus the opening
+   workspace's own profile.
+2. For a Chromium browser that knows more than one profile, a window belongs to a profile when its
+   title ends with the whole ending the browser adds: " - ", the browser's name, " - ", then that
+   profile's display name, the name `Local State` gives the profile directory. Record 0007 saw
+   " - Google Chrome - <name>" and " - Microsoft Edge - <name>"; Brave's ending is unverified.
+3. A Chromium browser that knows only one profile adds no suffix: all its windows belong to that
+   profile.
+4. A display name two of the browser's profiles share matches neither: their windows are left
+   alone.
+5. A window whose title matches no profile is left alone. Record 0007 saw a window opened before a
+   second profile existed lack the suffix until its page reloaded.
+6. Safari has one profile, Default: a workspace whose browser is Safari owns all Safari's windows.
+
+### Without Accessibility
+
+- Hide Others hides no app and minimizes no window: `PRODUCT.md` turns hiding off without the
+  permission.
+- Quit Others quits the apps (a normal quit needs no permission) and closes no browser window,
+  since finding them needs Accessibility.
+
+## Data
+
+- A workspace gains an optional `switchBehavior`: `"keep"`, `"hide"` or `"quit"`. Absent means
+  Use Default. A value the build doesn't know loads as Use Default.
+- The global default is `switchBehavior` in `settings.json`, with the same values, `"keep"` when
+  absent (record 0008).
+- Duplicating a workspace copies its `switchBehavior`.
+
+## Edge cases
+
+- The opening workspace is the only workspace: nothing is hidden or quit.
+- Two workspaces share a browser profile: its windows are left alone when either opens.
+- The opening workspace has no browser profile: every other workspace's profile counts as other.
+- An app turned off in another workspace isn't that workspace's app for this purpose: it is
+  never opened by it.
+- An app item whose bundle is gone is skipped.
+- The quick switcher's one-off "Focus Mode: Hide Other Workspaces" command uses the same function
+  with Hide Others, taking the active workspace as the opening one (`quick-switcher.md`).
+
+## Out of scope
+
+- Unhiding the hidden apps when their workspace opens again: opening an app brings it forward,
+  which unhides it.
+- Restoring minimized browser windows when their profile's workspace opens: it opens a new window.
+- Quitting a browser when all its profile windows are closed.
+- A count of hidden or quit apps in the toast.
+- A toggle for focus mode separate from the picker.
+
+## Differences from the mockup
+
+- The inspector's "Focus Mode on Launch" toggle becomes the four-way "When Opening This Workspace"
+  picker: `PRODUCT.md` gives three behaviors and a default.
+- The Settings mockup's General tab has no switching row: it is added as above.
+
+## Tests
+
+Unit tests over the pure function, one case per rule:
+
+- Keep Others Open touches nothing.
+- Hide Others hides another workspace's running app and leaves one the opening workspace also
+  lists, turned off there.
+- An app no workspace lists, an app not running, Slashie and every browser are never touched.
+- Finder is hidden but never quit.
+- Profile windows: another workspace's profile is minimized (hide) or closed (quit); the opening
+  workspace's and an unused profile's windows are left; a window with no suffix in a browser with
+  two profiles is left; a one-profile browser's windows all belong to its profile; a shared
+  display name matches neither; a page title that ends in " - <name>" without the browser's name
+  before it matches nothing.
+- Without Accessibility: Hide Others gives nothing; Quit Others gives the apps and no windows.
+- The effective behavior is the override, else the default; an unknown stored value decodes as no
+  override.
+
+QA (no grant on a QA build): the Settings picker and its Accessibility note, the inspector picker
+and its default label, and Hide Others hiding nothing without the grant. QA doesn't run Quit Others:
+it matches apps by bundle identifier across the Mac, so it would also quit the person's own copy.
+
+## Manual checklist for the maintainer
+
+- Without Accessibility, Quit Others quits a test app another workspace lists (a normal quit), and
+  leaves browser windows open.
+
+With Accessibility granted to the build, two workspaces on two Chrome profiles:
+
+- Hide Others: the other workspace's apps hide, its profile's Chrome windows minimize, the opening
+  workspace's profile windows stay, an app both list stays.
+- Quit Others: the other workspace's apps quit (an app with unsaved work asks), its profile's
+  Chrome windows close, Chrome keeps running.
+- Repeat with Edge. Brave isn't checked by record 0007: check it if installed.
+- A signed-in profile: its window title's suffix still matches its `Local State` name (record 0007
+  checked signed-out profiles only).

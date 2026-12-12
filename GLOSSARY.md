@@ -13,7 +13,7 @@ meaning changes. Alphabetical.
 | Capture | Saving what is open right now (apps, window frames, profile tabs) into a workspace. | snapshot, import |
 | Focus mode | Hiding the apps of other workspaces; the "Hide others" switch behavior, or a one-off command. | do not disturb |
 | Hub | The main window: workspace list, editor and inspector. | dashboard, home |
-| Hotkey | A global key combo (⌃⌥⌘1) that opens one workspace from any app. | hot key, global shortcut |
+| Hotkey | A global key combo that works from any app: a workspace's (⌃⌥⌘1) opens it, the quick switcher's (⌃⌥Space) shows the switcher. | hot key, global shortcut |
 | Item | One app (with optional documents) or one tab in a workspace. | entry, resource |
 | Launch group | A named part of a workspace that can be opened on its own; every item is in exactly one. | folder, set, sub-workspace |
 | Layout | Each app's saved front-window frame and display. | arrangement, snapshot |
@@ -21,4 +21,5 @@ meaning changes. Alphabetical.
 | Profile directory | The folder a Chromium browser keeps a browser profile in (`Default`, `Profile 2`); how Slashie identifies and opens a profile, unlike its display name. | profile id, profile path |
 | Quick switcher | The palette (⌃⌥Space) that finds workspaces, launch groups and commands. | command palette, spotlight |
 | Switch behavior | The "When opening a workspace" setting: keep, hide or quit others. | focus setting |
+| Target display | The display a launch group's windows open on; "Any Display" when none is set. | monitor, screen |
 | Workspace | One job's saved environment: items, launch groups, browser profile, layout, hotkey. | job, profile, context |

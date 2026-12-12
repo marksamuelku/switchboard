@@ -52,13 +52,14 @@ final class WorkspaceStore {
 
   // Renamed rather than left in place, so the next save can't overwrite it.
   // ponytail: if the rename itself fails, the next save overwrites the file; it only logs.
-  private static func keepAside(_ fileURL: URL) -> URL? {
+  static func keepAside(_ fileURL: URL) -> URL? {
     // Local time: the banner shows the name.
     let stamp = Date.now.formatted(
       Date.ISO8601FormatStyle(timeZone: .current).year().month().day()
         .time(includingFractionalSeconds: false).timeSeparator(.omitted))
     let aside = fileURL.deletingLastPathComponent()
-      .appending(path: "workspaces-unreadable-\(stamp).json")
+      .appending(
+        path: "\(fileURL.deletingPathExtension().lastPathComponent)-unreadable-\(stamp).json")
     do {
       try FileManager.default.moveItem(at: fileURL, to: aside)
       return aside

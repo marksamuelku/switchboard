@@ -219,8 +219,7 @@ private struct UnreadableRow: View {
 }
 
 private struct GeneralSettings: View {
-  // Read from the system each time, never stored: the person can also change it in System
-  // Settings › General › Login Items.
+  // Read from the system each time, never stored: the person can also change it in Login Items.
   @State private var launchesAtLogin = false
   @State private var launchAtLoginProblem: String?
 
@@ -267,9 +266,18 @@ private struct GeneralSettings: View {
     .padding(24)
     .frame(maxWidth: .infinity, minHeight: 600, alignment: .topLeading)
     .background(Color(.neutralBg))
-    .onAppear {
-      launchesAtLogin = SMAppService.mainApp.status == .enabled
+    .onAppear(perform: readLaunchAtLogin)
+    // Coming back from System Settings › General › Login Items shows what was changed there.
+    .onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+    ) { _ in
+      readLaunchAtLogin()
     }
+  }
+
+  private func readLaunchAtLogin() {
+    launchesAtLogin = SMAppService.mainApp.status == .enabled
+    launchAtLoginProblem = nil
   }
 
   private func setLaunchesAtLogin(_ isOn: Bool) {
@@ -279,12 +287,17 @@ private struct GeneralSettings: View {
       } else {
         try SMAppService.mainApp.unregister()
       }
-      launchAtLoginProblem = nil
+      readLaunchAtLogin()
+      // Registered, but turned off in Login Items: only the person can turn it on there.
+      if isOn, SMAppService.mainApp.status == .requiresApproval {
+        launchAtLoginProblem =
+          "Turn Slashie on in System Settings › General › Login Items to launch it at login."
+      }
     } catch {
+      readLaunchAtLogin()
       launchAtLoginProblem =
         "Couldn’t \(isOn ? "turn on" : "turn off") launch at login: \(error.localizedDescription)"
     }
-    launchesAtLogin = SMAppService.mainApp.status == .enabled
   }
 }
 

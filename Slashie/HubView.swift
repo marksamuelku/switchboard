@@ -5,6 +5,7 @@ struct HubView: View {
   @FocusState private var isSidebarFocused: Bool
 
   @State private var isInspectorPresented = true
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     NavigationSplitView {
@@ -37,13 +38,22 @@ struct HubView: View {
       }
     }
     .overlay(alignment: .bottomTrailing) {
-      if let toast = hub.toast, !toast.floats {
-        OpenToastView(toast: toast)
-          .padding(24)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
+      // Nested: a toast slides in and out, and only fades when it moves to or from the panel.
+      if let toast = hub.toast {
+        ZStack {
+          if !toast.floats {
+            OpenToastView(toast: toast)
+              .padding(24)
+              .transition(.opacity)
+          }
+        }
+        .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
     .animation(.easeOut(duration: 0.18), value: hub.toast?.id)
+    // After the id's, so the id's wins when both change: a new toast or a dismissal still animates
+    // under Reduce Motion.
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: hub.toast?.floats)
     .sheet(isPresented: $hub.isCreatingWorkspace) {
       NewWorkspaceSheet(hub: hub)
     }

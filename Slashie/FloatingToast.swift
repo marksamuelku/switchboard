@@ -12,7 +12,11 @@ import SwiftUI
     styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
 
   init(hub: Hub) {
-    panel.contentView = NSHostingView(rootView: Content(hub: hub))
+    let content = NSHostingView(rootView: Content(hub: hub))
+    panel.contentView = content
+    // Renders the empty toast now: rendered for the first time with a toast in it, the panel would
+    // show that toast with no transition.
+    content.layoutSubtreeIfNeeded()
     panel.level = .floating
     panel.isOpaque = false
     panel.backgroundColor = .clear
@@ -93,12 +97,18 @@ import SwiftUI
 
   private struct Content: View {
     let hub: Hub
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
       ZStack {
-        if let toast = hub.toast, toast.floats {
-          OpenToastView(toast: toast)
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+        if let toast = hub.toast {
+          ZStack {
+            if toast.floats {
+              OpenToastView(toast: toast)
+                .transition(.opacity)
+            }
+          }
+          .transition(.move(edge: .bottom).combined(with: .opacity))
         }
       }
       .padding(24)
@@ -107,6 +117,7 @@ import SwiftUI
         alignment: .bottomTrailing
       )
       .animation(.easeOut(duration: 0.18), value: hub.toast?.id)
+      .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: hub.toast?.floats)
     }
   }
 }

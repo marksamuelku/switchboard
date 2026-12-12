@@ -52,14 +52,12 @@ struct WorkspaceEditor: View {
     .sheet(item: $hub.editingApp) { item in
       if case .app(let app) = item.kind {
         AppItemSheet(app: app) { updated in
-          if let index = workspace.items.firstIndex(where: { $0.id == item.id }) {
-            workspace.items[index].kind = .app(updated)
-          }
+          workspace.updateItem(item.id) { $0.kind = .app(updated) }
         }
       }
     }
     .sheet(isPresented: $hub.isAddingTab) {
-      TabSheet { workspace.items.append(Item(kind: .tab($0))) }
+      TabSheet { workspace.groups[0].items.append(Item(kind: .tab($0))) }
     }
   }
 
@@ -149,14 +147,14 @@ struct WorkspaceEditor: View {
     Binding(
       get: { item.isEnabled },
       set: { isEnabled in
-        if let index = workspace.items.firstIndex(where: { $0.id == item.id }) {
-          workspace.items[index].isEnabled = isEnabled
-        }
+        workspace.updateItem(item.id) { $0.isEnabled = isEnabled }
       })
   }
 
   private func remove(_ item: Item) {
-    workspace.items.removeAll { $0.id == item.id }
+    for group in workspace.groups.indices {
+      workspace.groups[group].items.removeAll { $0.id == item.id }
+    }
   }
 }
 

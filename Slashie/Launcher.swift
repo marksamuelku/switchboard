@@ -3,10 +3,12 @@ import os
 
 private let log = Logger(subsystem: "dev.marksamuelku.Slashie", category: "launcher")
 
-/// What opening a workspace does, worked out before anything launches.
+/// What opening a workspace or some of its launch groups does, worked out before anything
+/// launches.
 struct LaunchPlan {
   var apps: [AppLaunch] = []
-  var tabs: TabLaunch?
+  /// One per group with enabled tabs, in group order.
+  var tabs: [TabLaunch] = []
   /// Items that won't open, each with the message shown on it.
   var failures: [Item.ID: String] = [:]
 
@@ -32,9 +34,10 @@ struct LaunchPlan {
   /// against it because a Chromium browser silently creates a profile directory it doesn't have.
   /// `installed` tells a missing browser from one never opened, which detection leaves out too.
   init(
-    _ workspace: Workspace, installed: Set<ChromiumBrowser>, browsers: [DetectedBrowser]
+    _ groups: [LaunchGroup], browserProfile: BrowserTarget?, installed: Set<ChromiumBrowser>,
+    browsers: [DetectedBrowser]
   ) {
-    for (item, app) in workspace.apps where item.isEnabled {
+    for (item, app) in groups.flatMap(\.apps) where item.isEnabled {
       if FileManager.default.fileExists(atPath: app.url.path) {
         apps.append(AppLaunch(item: item.id, name: app.name, app: app.url, opens: app.opens))
       } else {
@@ -43,41 +46,44 @@ struct LaunchPlan {
       }
     }
 
-    let tabs = workspace.tabs.filter(\.item.isEnabled)
-    guard !tabs.isEmpty else { return }
-    let items = tabs.map(\.item.id)
-    let urls = tabs.map(\.tab.url)
-    switch workspace.browserProfile {
-    case nil:
-      fail(items, "Choose a browser profile in the inspector to open tabs.")
-    case .safari:
-      self.tabs = .safari(urls: urls, items: items)
-    case .chromium(let browser, let directory):
-      guard installed.contains(browser) else {
-        fail(items, "\(browser.rawValue) isn’t installed.")
-        return
+    for group in groups {
+      let tabs = group.tabs.filter(\.item.isEnabled)
+      guard !tabs.isEmpty else { continue }
+      let items = tabs.map(\.item.id)
+      let urls = tabs.map(\.tab.url)
+      switch browserProfile {
+      case nil:
+        fail(items, "Choose a browser profile in the inspector to open tabs.")
+      case .safari:
+        self.tabs.append(.safari(urls: urls, items: items))
+      case .chromium(let browser, let directory):
+        guard installed.contains(browser) else {
+          fail(items, "\(browser.rawValue) isn’t installed.")
+          continue
+        }
+        // A browser never opened has no Local State, so no profiles.
+        guard
+          case .success(let profiles) = browsers.first(where: { $0.browser == browser })?.profiles
+            ?? .success([])
+        else {
+          fail(
+            items,
+            "Couldn’t check that the \(browser.rawValue) profile still exists. Settings › Browser Profiles says why."
+          )
+          continue
+        }
+        guard profiles.contains(where: { $0.directory == directory }) else {
+          fail(items, "The \(browser.rawValue) profile “\(directory)” no longer exists.")
+          continue
+        }
+        // --new-window: without it a running browser adds the tabs to the profile's open window.
+        self.tabs.append(
+          .chromium(
+            browser,
+            arguments: ["--profile-directory=\(directory)", "--new-window"]
+              + urls.map(\.absoluteString),
+            items: items))
       }
-      // A browser never opened has no Local State, so no profiles.
-      guard
-        case .success(let profiles) = browsers.first(where: { $0.browser == browser })?.profiles
-          ?? .success([])
-      else {
-        fail(
-          items,
-          "Couldn’t check that the \(browser.rawValue) profile still exists. Settings › Browser Profiles says why."
-        )
-        return
-      }
-      guard profiles.contains(where: { $0.directory == directory }) else {
-        fail(items, "The \(browser.rawValue) profile “\(directory)” no longer exists.")
-        return
-      }
-      // --new-window: without it a running browser adds the tabs to the profile's open window.
-      self.tabs = .chromium(
-        browser,
-        arguments: ["--profile-directory=\(directory)", "--new-window"]
-          + urls.map(\.absoluteString),
-        items: items)
     }
   }
 
@@ -98,7 +104,7 @@ extension LaunchPlan {
         failed(app.item, message)
       }
     }
-    if let tabs {
+    for tabs in tabs {
       Task {
         guard let message = await Self.open(tabs) else { return }
         log.error("\(message, privacy: .public)")

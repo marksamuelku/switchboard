@@ -16,8 +16,13 @@ struct LauncherTests {
     }
   }
 
-  private func workspace(_ items: [Item], _ profile: BrowserTarget?) -> Workspace {
-    Workspace(name: "Acme", icon: "briefcase", items: items, browserProfile: profile)
+  private func launchPlan(
+    _ items: [Item], _ profile: BrowserTarget?, installed: Set<ChromiumBrowser> = [],
+    browsers: [DetectedBrowser] = []
+  ) -> LaunchPlan {
+    LaunchPlan(
+      [LaunchGroup(items: items)], browserProfile: profile, installed: installed,
+      browsers: browsers)
   }
 
   private func chrome(_ profiles: Result<[BrowserProfile], any Error>) -> [DetectedBrowser] {
@@ -33,7 +38,7 @@ struct LauncherTests {
     var off = Item(kind: .app(AppItem(url: installed, name: "Off")))
     off.isEnabled = false
 
-    let plan = LaunchPlan(workspace([slack, gone, off], nil), installed: [], browsers: [])
+    let plan = launchPlan([slack, gone, off], nil)
 
     #expect(
       plan.apps == [.init(item: slack.id, name: "Slack", app: installed, opens: [ledger])])
@@ -44,26 +49,28 @@ struct LauncherTests {
     var items = tabs
     items[1].isEnabled = false
 
-    let plan = LaunchPlan(
-      workspace(items, .chromium(.chrome, profileDirectory: "Profile 2")),
-      installed: [.chrome], browsers: chrome(.success([work])))
+    let plan = launchPlan(
+      items, .chromium(.chrome, profileDirectory: "Profile 2"), installed: [.chrome],
+      browsers: chrome(.success([work])))
 
     #expect(
       plan.tabs
-        == .chromium(
-          .chrome,
-          arguments: [
-            "--profile-directory=Profile 2", "--new-window", "https://e.com/one",
-            "https://e.com/three",
-          ],
-          items: [tabs[0].id, tabs[2].id]))
+        == [
+          .chromium(
+            .chrome,
+            arguments: [
+              "--profile-directory=Profile 2", "--new-window", "https://e.com/one",
+              "https://e.com/three",
+            ],
+            items: [tabs[0].id, tabs[2].id])
+        ])
     #expect(plan.failures.isEmpty)
   }
 
   @Test func `Safari gets the tab URLs`() {
-    let plan = LaunchPlan(workspace(tabs, .safari), installed: [], browsers: [])
+    let plan = launchPlan(tabs, .safari)
 
-    #expect(plan.tabs == .safari(urls: tabs.map(\.tabURL), items: tabs.map(\.id)))
+    #expect(plan.tabs == [.safari(urls: tabs.map(\.tabURL), items: tabs.map(\.id))])
   }
 
   @Test(
@@ -76,35 +83,52 @@ struct LauncherTests {
       ),
     ] as [(BrowserTarget?, String)])
   func `tabs that can't open each carry the reason`(profile: BrowserTarget?, message: String) {
-    let plan = LaunchPlan(
-      workspace(tabs, profile), installed: [.chrome], browsers: chrome(.success([work])))
+    let plan = launchPlan(tabs, profile, installed: [.chrome], browsers: chrome(.success([work])))
 
-    #expect(plan.tabs == nil)
+    #expect(plan.tabs.isEmpty)
     #expect(plan.failures == Dictionary(uniqueKeysWithValues: tabs.map { ($0.id, message) }))
   }
 
   @Test func `a browser never opened has no profile to open`() {
-    let plan = LaunchPlan(
-      workspace(tabs, .chromium(.chrome, profileDirectory: "Default")), installed: [.chrome],
-      browsers: [])
+    let plan = launchPlan(
+      tabs, .chromium(.chrome, profileDirectory: "Default"), installed: [.chrome])
 
     #expect(plan.failures[tabs[0].id] == "The Google Chrome profile “Default” no longer exists.")
   }
 
   @Test func `an unreadable profile list doesn't open, so no profile is created`() {
-    let plan = LaunchPlan(
-      workspace(tabs, .chromium(.chrome, profileDirectory: "Profile 2")),
-      installed: [.chrome], browsers: chrome(.failure(CocoaError(.fileReadNoPermission))))
+    let plan = launchPlan(
+      tabs, .chromium(.chrome, profileDirectory: "Profile 2"), installed: [.chrome],
+      browsers: chrome(.failure(CocoaError(.fileReadNoPermission))))
 
-    #expect(plan.tabs == nil)
+    #expect(plan.tabs.isEmpty)
     #expect(plan.failures.count == tabs.count)
   }
 
   @Test func `no enabled tabs needs no profile`() {
-    let plan = LaunchPlan(workspace([], nil), installed: [], browsers: [])
+    let plan = launchPlan([], nil)
 
-    #expect(plan.tabs == nil)
+    #expect(plan.tabs.isEmpty)
     #expect(plan.failures.isEmpty)
+  }
+
+  @Test func `each group with enabled tabs gets its own tab launch`() {
+    let slack = Item(kind: .app(AppItem(url: installed, name: "Slack")))
+    var off = tabs[1]
+    off.isEnabled = false
+
+    let plan = LaunchPlan(
+      [
+        LaunchGroup(items: [tabs[0]]), LaunchGroup(items: [slack, off]),
+        LaunchGroup(items: [tabs[2]]),
+      ], browserProfile: .safari, installed: [], browsers: [])
+
+    #expect(
+      plan.tabs == [
+        .safari(urls: [tabs[0].tabURL], items: [tabs[0].id]),
+        .safari(urls: [tabs[2].tabURL], items: [tabs[2].id]),
+      ])
+    #expect(plan.apps.map(\.item) == [slack.id])
   }
 }
 

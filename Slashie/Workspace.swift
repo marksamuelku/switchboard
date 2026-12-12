@@ -6,8 +6,8 @@ struct Workspace: Codable, Identifiable, Hashable {
   var name: String
   /// An SF Symbol name.
   var icon: String
-  /// Apps and tabs in one ordered list; launch groups will split it later.
-  var items: [Item] = []
+  /// Never empty: a workspace always has at least one group.
+  var groups = [LaunchGroup()]
   /// Where the tabs open; nil until one is chosen. Optional so files saved before it decode.
   var browserProfile: BrowserTarget?
   /// Opens the workspace from any app; nil when none is set or it was cleared.
@@ -21,19 +21,31 @@ struct Workspace: Codable, Identifiable, Hashable {
     ("heart", "Heart"), ("star", "Star"),
   ]
 
-  var apps: [(item: Item, app: AppItem)] {
-    items.compactMap { if case .app(let app) = $0.kind { ($0, app) } else { nil } }
-  }
-  var tabs: [(item: Item, tab: TabItem)] {
-    items.compactMap { if case .tab(let tab) = $0.kind { ($0, tab) } else { nil } }
+  /// Every group's items, in group order.
+  var items: [Item] { groups.flatMap(\.items) }
+  var apps: [(item: Item, app: AppItem)] { groups.flatMap(\.apps) }
+  var tabs: [(item: Item, tab: TabItem)] { groups.flatMap(\.tabs) }
+
+  /// Changes the item with `id`, in whichever group holds it.
+  mutating func updateItem(_ id: Item.ID, _ change: (inout Item) -> Void) {
+    for group in groups.indices {
+      if let index = groups[group].items.firstIndex(where: { $0.id == id }) {
+        return change(&groups[group].items[index])
+      }
+    }
   }
 
-  /// Reorders tabs among the positions tabs already hold, leaving apps where they are.
+  /// Reorders tabs among the positions tabs already hold, across groups, leaving apps where they
+  /// are: the offsets count every group's tabs as one list, as the editor shows them.
   mutating func moveTabs(fromOffsets source: IndexSet, toOffset destination: Int) {
-    let slots = items.indices.filter { if case .tab = items[$0].kind { true } else { false } }
-    var reordered = slots.map { items[$0] }
+    let slots = groups.indices.flatMap { group in
+      groups[group].items.indices
+        .filter { if case .tab = groups[group].items[$0].kind { true } else { false } }
+        .map { (group: group, index: $0) }
+    }
+    var reordered = slots.map { groups[$0.group].items[$0.index] }
     reordered.move(fromOffsets: source, toOffset: destination)
-    for (slot, tab) in zip(slots, reordered) { items[slot] = tab }
+    for (slot, tab) in zip(slots, reordered) { groups[slot.group].items[slot.index] = tab }
   }
 
   /// A copy with fresh ids, named so it doesn't clash with `existing`.
@@ -50,8 +62,12 @@ struct Workspace: Codable, Identifiable, Hashable {
       copyName = "\(base) copy \(number)"
       number += 1
     }
-    var copy = Workspace(name: copyName, icon: icon, items: items, browserProfile: browserProfile)
-    for index in copy.items.indices { copy.items[index].id = UUID() }
+    var copy = Workspace(
+      name: copyName, icon: icon, groups: groups, browserProfile: browserProfile)
+    for group in copy.groups.indices {
+      copy.groups[group].id = UUID()
+      for index in copy.groups[group].items.indices { copy.groups[group].items[index].id = UUID() }
+    }
     return copy
   }
 
@@ -87,6 +103,30 @@ struct Workspace: Codable, Identifiable, Hashable {
       }
     }
   }
+}
+
+/// A named part of a workspace that opens on its own. Items nest inside it, so an item is in
+/// exactly one group.
+struct LaunchGroup: Codable, Identifiable, Hashable {
+  var id = UUID()
+  var name = "Main"
+  /// Where the group's windows open; nil for any display.
+  var display: TargetDisplay?
+  var items: [Item] = []
+
+  var apps: [(item: Item, app: AppItem)] {
+    items.compactMap { if case .app(let app) = $0.kind { ($0, app) } else { nil } }
+  }
+  var tabs: [(item: Item, tab: TabItem)] {
+    items.compactMap { if case .tab(let tab) = $0.kind { ($0, tab) } else { nil } }
+  }
+}
+
+struct TargetDisplay: Codable, Hashable {
+  /// From `CGDisplayCreateUUIDFromDisplayID`.
+  var id: UUID
+  /// The display's name when it was picked, shown while it isn't connected.
+  var name: String
 }
 
 struct Item: Codable, Identifiable, Hashable {
@@ -205,13 +245,19 @@ extension Workspace {
     id = try container.decode(UUID.self, forKey: .id)
     name = try container.decode(String.self, forKey: .name)
     icon = try container.decode(String.self, forKey: .icon)
-    items = try container.decode([Item].self, forKey: .items)
+    // Files saved before groups hold one `items` list. Once `groups` is there, `items` is never
+    // read, so a stale or broken one can't cost the workspace.
+    if let groups = try container.decodeIfPresent([LaunchGroup].self, forKey: .groups) {
+      self.groups = groups.isEmpty ? [LaunchGroup()] : groups
+    } else {
+      groups = [LaunchGroup(items: try container.decode([Item].self, forKey: .items))]
+    }
     browserProfile = try? container.decodeIfPresent(BrowserTarget.self, forKey: .browserProfile)
     hotkey = try? container.decodeIfPresent(Hotkey.self, forKey: .hotkey)
   }
 
   private enum CodingKeys: String, CodingKey {
-    case id, name, icon, items, browserProfile, hotkey
+    case id, name, icon, groups, items, browserProfile, hotkey
   }
 
   // A cleared hotkey is saved as null, not left out: a missing one gets a default on load.
@@ -220,7 +266,7 @@ extension Workspace {
     try container.encode(id, forKey: .id)
     try container.encode(name, forKey: .name)
     try container.encode(icon, forKey: .icon)
-    try container.encode(items, forKey: .items)
+    try container.encode(groups, forKey: .groups)
     try container.encodeIfPresent(browserProfile, forKey: .browserProfile)
     try container.encode(hotkey, forKey: .hotkey)
   }
@@ -243,6 +289,19 @@ extension Workspace {
       isSaved = try decoder.container(keyedBy: CodingKeys.self).contains(.hotkey)
     }
   }
+}
+
+extension LaunchGroup {
+  // A display from a newer build or a hand edit costs only this group its target.
+  init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(UUID.self, forKey: .id)
+    name = try container.decode(String.self, forKey: .name)
+    display = try? container.decodeIfPresent(TargetDisplay.self, forKey: .display)
+    items = try container.decode([Item].self, forKey: .items)
+  }
+
+  private enum CodingKeys: String, CodingKey { case id, name, display, items }
 }
 
 /// The browser a workspace opens its tabs in. Safari has no profiles Slashie can open.

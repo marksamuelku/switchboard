@@ -206,7 +206,7 @@ final class Hub {
   /// Adds the apps chosen in the Applications panel to the selected workspace.
   func addApps() {
     guard let index = store.workspaces.firstIndex(where: { $0.id == selection }) else { return }
-    store.workspaces[index].items += AppItem.chooseFromApplications(
+    store.workspaces[index].groups[0].items += AppItem.chooseFromApplications(
       excluding: store.workspaces[index].apps.map(\.app)
     ).map { Item(kind: .app($0)) }
   }
@@ -228,7 +228,7 @@ final class Hub {
     commitName()
     let workspace = store.workspaces.first { $0.id == workspace.id } ?? workspace
     let plan = LaunchPlan(
-      workspace,
+      workspace.groups, browserProfile: workspace.browserProfile,
       installed: Set(ChromiumBrowser.allCases.filter(\.isInstalled)),
       browsers: ChromiumBrowser.detectInstalled())
     let toast = OpenToast(

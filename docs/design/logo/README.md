@@ -71,13 +71,17 @@ symbols on (`project.yml` turns them on), it should be `.menuBarIcon` in code; n
 
 ## App icon
 
-`Slashie.icon` opens in Icon Composer, which ships with Xcode. To wire it in:
+`Slashie.icon` opens in Icon Composer, which ships with Xcode. The app builds from a copy,
+`Slashie/Slashie.icon`.
 
-1. Add the file to the app target's sources in `project.yml`.
-2. Set `ASSETCATALOG_COMPILER_APPICON_NAME: Slashie`.
+It is wired in by two things:
 
-Xcode builds the flattened icons older macOS versions need. These steps haven't been tried in
-this project yet.
+1. The file sits in `Slashie/`, which is already the app target's sources in `project.yml`, so
+   XcodeGen adds it to the target's resources with no edit.
+2. `project.yml` sets `ASSETCATALOG_COMPILER_APPICON_NAME: Slashie`.
+
+The build then writes `CFBundleIconName` into `Info.plist`, compiles the Light, Dark and Tinted
+stacks into `Assets.car`, and writes the flattened `Slashie.icns` older macOS versions need.
 
 To export a PNG of any appearance:
 

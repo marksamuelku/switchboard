@@ -49,7 +49,11 @@ rewritten on every change. A file that can't be read is renamed to
 `workspaces-unreadable-<time>.json` beside it, never overwritten, and the hub says so.
 A test run (the app hosting the tests) uses a temporary file instead, never this one.
 
-Planned in the same file: launch groups and saved window frames.
+Planned in the same file: launch groups, each holding its own items
+(`docs/decisions/0009-items-nested-in-launch-groups.md`), and saved window frames. Planned
+outside it: app-wide settings (the switch behavior default, the quick switcher's hotkey,
+onboarding done) in user defaults (`docs/decisions/0008-app-settings-in-user-defaults.md`). The
+specs for the planned features are in `docs/specs/`.
 
 Browser profiles are read, never written, from each Chromium browser's `Local State` JSON file
 under `~/Library/Application Support/` (`profile.info_cache` maps each profile directory to its

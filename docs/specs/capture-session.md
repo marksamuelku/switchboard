@@ -1,0 +1,184 @@
+# Capture session
+
+Covers `PRODUCT.md`: "Captures the current session: running apps, their front window frames, and
+the tabs of each Chromium profile window, saved into a new or an existing workspace after the user
+picks what to keep."
+
+Mockup: `docs/design/mockups/capture-session.html`. Builds on `launch-groups.md` (groups) and
+`layout-restore.md` (saved frames).
+
+## End state
+
+- "Capture Current Session…" opens a sheet over the hub that lists the running apps, each with its
+  front window's display and size, and the tabs of the open Chromium browser windows, grouped by
+  profile.
+- The person unchecks what they don't want, picks a new or an existing workspace, and saves.
+- Into a new workspace: one group, the checked apps with their frames, the checked tabs, and the
+  picked browser profile.
+- Into an existing workspace: checked apps it doesn't list yet and checked tabs it doesn't have
+  yet are added to the group the person picks; apps it already lists keep their place and get the
+  new frame. Nothing is removed.
+- Window frames need Accessibility; reading a browser's tabs needs Automation of that browser,
+  which macOS asks for the first time; telling one profile's windows from another's needs
+  Accessibility. Each missing grant costs only its part of the capture, with a note.
+
+## How tabs are read (unverified)
+
+Record 0007 (PR #93) found that a Chromium window's Accessibility title ends with its profile's
+display name, and that the browsers' AppleScript `window` class has no profile property. So no one
+source gives a window's tabs and its profile:
+
+- Each window's tabs (title, URL) and bounds come from the browser's AppleScript, which needs the
+  Automation permission for that browser.
+- Each window's profile comes from its Accessibility title suffix, as in `switch-behavior.md`.
+- The two are joined by window bounds (AppleScript's `bounds` against Accessibility's position and
+  size), with the active tab's title as the window title's prefix to break ties.
+
+This join hasn't been tried. The first capture ticket checks it on Chrome and Edge with two
+profiles and two windows each, including two windows at the same bounds, and writes a decision
+record with what it found before the sheet is built on it. Brave is the same Chromium code,
+unverified, as in record 0005.
+
+## What the person sees and does
+
+### Starting a capture
+
+- File › "Capture Current Session…" (⌥⌘N), the quick switcher's "Capture Current Session"
+  command, and onboarding's third step open the sheet. From the quick switcher, the hub window
+  comes forward first.
+- The sheet reads the session when it opens. "Rescan Windows" (secondary button with
+  `arrow.clockwise`) reads it again and resets every checkbox to its default.
+
+### The sheet
+
+A sheet at most 672 pt wide, titled "Capture Current Session" (`headline-md`) with the
+`camera.viewfinder` symbol, and "Rescan Windows" on the right of the title row.
+
+- **Save To** picker: "New Workspace", a divider, then each workspace by name. Defaults to New
+  Workspace, or to the selected workspace when the sheet opens from the hub with one selected.
+- With New Workspace picked, a "Name" field follows, validated as the New Workspace sheet does
+  ("Enter a name.", "A workspace with this name already exists.").
+- With an existing workspace of two or more groups picked, a "Group" picker follows, listing its
+  groups, defaulting to the first.
+- **Apps** section, header "Apps" (`title-lg`) with "3 of 4 selected" (`mono-sm`). Each row: the
+  app's icon, its name, its front window's title as the secondary line, then its position in
+  `mono-sm` on the right ("Studio Display · 1280 × 1390"), then a checkbox.
+  - A minimized front window reads "Minimized", and an app with no window "No window": neither saves
+    a frame.
+  - Without Accessibility, the position reads "Position needs Accessibility" and no window title
+    shows.
+  - An app the picked workspace already lists says "In workspace" before its position.
+- **Tabs** section, header "Tabs" with a profile picker on the right listing each Chromium
+  profile that has a window open ("Chrome · Acme Work"), plus "None". The tabs of every window of
+  the picked profile are listed in window order, one row each: title, URL in `mono-sm`, checkbox.
+  - Defaults to the picked workspace's own profile when it has a window open; else the profile of
+    the frontmost Chromium window; else None.
+  - When the picked workspace already has a profile, the picker is fixed to it: a workspace has one
+    profile, and changing it would move its saved tabs to another. With no window of that profile
+    open, the section says "No window of Chrome · Acme Work is open."
+  - A tab whose address isn't an http or https page (a new tab page, `chrome://settings`) is
+    listed dimmed, unchecked and disabled, with "Not a web page".
+  - A tab the picked workspace already has (same URL) says "In workspace" and is unchecked.
+- **Save window positions** checkbox, on by default, under the lists. Off, no frame is saved or
+  changed.
+- Footer: "Cancel" and the primary "Create Workspace" (New Workspace) or "Update Workspace"
+  (existing). It is disabled when nothing is checked, or the new name is refused.
+
+### Defaults
+
+- Every listed app is checked except Finder.
+- Every tab of the picked profile is checked, except the ones above.
+
+### What is listed
+
+- Apps: running apps that show in the Dock (regular activation policy), except Slashie and every
+  browser (Chrome, Brave, Edge, Safari), in the order they were launched.
+- Tabs: Chromium browsers only. Safari's tabs aren't captured (`PRODUCT.md` names Chromium profile
+  windows).
+
+### Missing grants
+
+- No Accessibility: apps are listed without positions or window titles. Tabs are listed only for a
+  browser that knows one profile, since only then is no title needed to tell profiles apart; other
+  browsers show "Telling profile windows apart needs Accessibility." with "Open System Settings",
+  which opens the permission helper for Accessibility.
+- Automation refused for a browser (error -1743): its profiles show "Slashie isn’t allowed to read
+  <browser>’s tabs. Turn it on in System Settings › Privacy & Security › Automation."
+- No Chromium window open: the Tabs section says "No Chrome, Brave or Edge window is open."
+
+### Saving
+
+- The sheet closes, the hub selects the saved workspace, and nothing opens.
+- A new workspace gets the first free default hotkey, as one made with New Workspace does, and the
+  workspace icon `briefcase`.
+- Apps are added as app items with no documents and no note: the documents an app has open aren't
+  captured.
+- Tabs are added in the order listed; a tab's title is trimmed to one line, as Add Tab does.
+
+## Data
+
+Nothing new: captured apps are app items with a `frame` (`layout-restore.md`), captured tabs are
+tab items, and the profile is the workspace's `browserProfile`.
+
+## Edge cases
+
+- Two windows of the picked profile: their tabs are all listed and saved into the one group; the
+  group's tabs open as one window.
+- A Chromium browser that isn't running isn't asked: no Automation prompt for a browser with no
+  window.
+- An app that quits while the sheet is open is still saved from what was read.
+- The same URL open in two tabs: the second is listed unchecked.
+- A window frame on a display that is later unplugged saves fine: placement falls back as
+  `layout-restore.md` says.
+
+## Out of scope
+
+- Safari tabs and Safari windows.
+- The documents or folders an app has open.
+- More than one window per app, minimized windows' frames, Spaces.
+- Removing items from an existing workspace that aren't open now.
+- Capturing into several workspaces at once.
+
+## Differences from the mockup
+
+- "Save Snapshot To:" becomes "Save To"; "Save Snapshot" becomes "Create Workspace" or "Update
+  Workspace"; the glossary avoids "snapshot".
+- "Acme Properties (Update Workspace)" becomes the workspace's name in the picker, with the button
+  naming the action.
+- "Create New Workspace..." becomes "New Workspace" with a Name field.
+- The frame labels ("Left Half", "Right Top") become the display name and size, which say exactly
+  what is saved.
+- "Remember current window positions & display arrangement" becomes "Save window positions".
+- The browser section gains a profile picker: the mockup shows one profile, and a workspace keeps
+  one.
+
+## Tests
+
+Unit tests over pure code:
+
+- Merging a capture into an existing workspace: a new app is added to the picked group with its
+  frame; an app already listed keeps its group and place and gets the new frame; "Save window
+  positions" off leaves frames as they were; a tab with a URL already in the workspace is skipped;
+  nothing is removed.
+- A new workspace from a capture: one group, the picked profile, the checked items in order.
+- Default checks: Finder unchecked, non-web tabs disabled, tabs already in the workspace unchecked.
+- The profile picker's default: the workspace's own profile, else the frontmost window's, else
+  None.
+- Joining AppleScript windows to Accessibility windows by bounds, with the title tie-break, on
+  recorded inputs.
+
+QA (no grants on a QA build): the sheet opens from the File menu and the quick switcher, lists
+running apps with "Position needs Accessibility", shows the Accessibility note in Tabs, saves a
+new workspace from checked apps, and updates an existing one without removing anything. The
+Automation prompt is left to the checklist: it is a system dialog.
+
+## Manual checklist for the maintainer
+
+With Accessibility granted to the build:
+
+- Two Chrome profiles with two windows each: the picker lists both, each lists its own windows'
+  tabs, and saving keeps the picked profile's tabs only.
+- The first capture asks for Automation of Chrome; refusing shows the Automation note.
+- Saved frames match where the windows were: open the workspace on another day and they come back
+  there.
+- Repeat with Edge, and Brave if installed.

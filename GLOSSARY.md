@@ -21,4 +21,5 @@ meaning changes. Alphabetical.
 | Profile directory | The folder a Chromium browser keeps a browser profile in (`Default`, `Profile 2`); how Slashie identifies and opens a profile, unlike its display name. | profile id, profile path |
 | Quick switcher | The palette (⌃⌥Space) that finds workspaces, launch groups and commands. | command palette, spotlight |
 | Switch behavior | The "When opening a workspace" setting: keep, hide or quit others. | focus setting |
+| Target display | The display a launch group's windows open on; "Any Display" when none is set. | monitor, screen |
 | Workspace | One job's saved environment: items, launch groups, browser profile, layout, hotkey. | job, profile, context |

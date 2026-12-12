@@ -1,4 +1,4 @@
-# 0007. Ship self-signed with library validation off, leave quarantine to Gatekeeper, and tell profile windows apart by title
+# 0007. Ship self-signed with library validation off, strip quarantine in the cask's install steps, and tell profile windows apart by title
 
 - **Date:** 2026-12-12
 - **Status:** accepted
@@ -43,24 +43,38 @@ The test ran with a local tap and a `file://` URL. It then ran again with the pu
 same results.
 
 - Homebrew quarantines every cask download: the installed app carries `com.apple.quarantine`
-  `0181`, from agent "Homebrew Cask". `spctl --assess` rejects the app, and `syspolicy_check
-  distribution` names the missing notarization ticket.
+  `0181`. `spctl --assess` rejects the app, and `syspolicy_check distribution` names the missing
+  notarization ticket.
 - `--no-quarantine` is gone: `brew install --cask --no-quarantine` fails with
   `Error: invalid option: --no-quarantine`.
 - A `postflight` block running `xattr -dr com.apple.quarantine` on the app still works: the app
   installs with no quarantine attribute. But every install prints ``Warning: Calling `postflight`
   is deprecated! Use `postflight_steps` instead.``, and asks the user to report it to our tap.
   Homebrew deprecated every block flight (`preflight`, `postflight`, `uninstall_*`) on
-  2026-08-04, so a later release will refuse it. `postflight_steps` has no step that removes an
-  attribute.
+  2026-08-04, so a later release will refuse it.
+- The replacement, `postflight_steps`, strips it with no warning. Its `run` step calls
+  `/usr/bin/xattr` in Homebrew's sandbox once the app is declared writable:
+
+  ```ruby
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/Slashie.app"],
+                          writable_paths: ["Slashie.app"], writable_base: :appdir
+  end
+  ```
+
+  Checked on a dummy app in a local tap: no attribute with the step, `0181` without it.
+  `brew style` only objects to the line length.
+- An app with no quarantine attribute opens with no Gatekeeper check. The spike's unquarantined
+  builds launched in the background every time, with nothing on screen.
 - Homebrew 7 loads a cask from a non-official tap only once it is trusted. Installing it by full
-  name (`brew install --cask marksamuelku/tap/<cask>`) trusts that cask. A short name from an
-  untrusted tap is refused until `brew trust`.
-- `brew upgrade` carries approval forward when the signature matches. When the installed app has
-  no quarantine attribute, or the user approved it, and the new app satisfies the old app's
-  designated requirement, Homebrew sets the user-approved bit on the new app: 0.0.1 without
-  quarantine upgraded to 0.0.2 with `01c1`. When the user never approved the old app, the new one
-  stays `0181`, and Gatekeeper checks it on its next open.
+  name (`brew install --cask marksamuelku/tap/<cask>`) trusted that cask: it appeared in
+  `~/.homebrew/trust.json`. From Homebrew's source, not run: a short name from an untrusted tap
+  is refused until `brew trust`.
+- `brew upgrade` carries approval forward when the signature matches. 0.0.1 with no quarantine
+  attribute upgraded to 0.0.2 with `01c1`: Homebrew set the user-approved bit, because 0.0.2
+  satisfies 0.0.1's designated requirement. 0.0.1 quarantined and never approved upgraded to
+  0.0.2 still at `0181`, so Gatekeeper checks it on its next open. From Homebrew's source, not run:
+  an old app the user approved with "Open Anyway" carries forward like an unquarantined one.
 - What Gatekeeper shows on first open, and what "Open Anyway" asks: not checked.
 
 ### 3. Sparkle 2 on a self-signed app
@@ -88,10 +102,12 @@ addressed by the browser's process ID.
   Edge - Contoso Client`. With one profile there is no suffix, and no doubt which profile it is.
 - The toolbar's profile button also names the profile, as its `AXDescription`. Chrome shows
   `Contoso Client`, and Edge `Contoso Client Profile, Please sign in` or `Northwind Work Profile`.
-- A window keeps its old title until its page title changes. Windows open before a second profile
-  is added have no suffix until then.
-- The display name maps to its profile directory through `Local State`'s `profile.info_cache`,
-  which Slashie already reads. Two profiles with the same display name can't be told apart.
+- A window opened before a second profile existed lacked the suffix in one run until its page
+  reloaded; in another run it had the suffix without a reload.
+- The display name maps to its profile directory through `Local State`'s `profile.info_cache`
+  `name`, which Slashie already reads. Two profiles with the same display name can't be told
+  apart. The scratch profiles were signed out: whether a signed-in profile's suffix still equals
+  its `name` is untested.
 - AppleScript can't do this. The `window` class in Chrome's and Edge's dictionaries has no
   profile property (`sdef`).
 - Setting `AXMinimized` on one profile's window minimizes only that window. macOS hides whole
@@ -102,7 +118,8 @@ addressed by the browser's process ID.
 These need a person to click in System Settings or at a Gatekeeper dialog, and the maintainer
 chose to skip them. The first release checks them on a real install:
 
-- Gatekeeper's first-open dialog for the brew-installed app, and what "Open Anyway" asks.
+- Gatekeeper's first-open dialog for a quarantined, brew-installed app, and what "Open Anyway"
+  asks. With the install step below, users only meet it if the step stops working.
 - An Accessibility grant, and an Automation grant, after `brew upgrade` and after a Sparkle
   update.
 - No Gatekeeper prompt after `brew upgrade` of an approved app, and after a Sparkle update.
@@ -125,21 +142,23 @@ The release workflow:
 - Keeps three secrets out of the repo: the certificate as a password-protected `.p12`, its
   password, and Sparkle's private EdDSA key. The public EdDSA key goes in `SUPublicEDKey`.
 
-The cask lives in `marksamuelku/homebrew-tap` (created by this spike, holding only its README)
-and leaves quarantine alone. A new user approves the app once, with "Open Anyway" in System
-Settings › Privacy & Security; the cask's `caveats` and the README say so. After that,
-`brew upgrade` carries the approval forward and Sparkle's updates arrive unquarantined. Install
-instructions use the full name, `brew install --cask marksamuelku/tap/slashie`, which also
-trusts the cask.
+The cask lives in `marksamuelku/homebrew-tap`. This spike created it; its tree holds only a
+README, and its history keeps the spike's three cask commits. The cask strips quarantine with the
+`postflight_steps` `run` step above. `brew upgrade` then keeps the app approved, and Sparkle's
+updates arrive unquarantined. Install instructions use the full name,
+`brew install --cask marksamuelku/tap/slashie`, which also trusts the cask.
 
-Switch behavior handles a browser profile's windows through Accessibility. It picks them by the
-display-name suffix of `AXTitle`, matched against `Local State`'s names. "Hide others"
-minimizes another profile's windows, and "Quit others" closes them.
+Switch behavior finds a browser profile's windows through Accessibility, by the display-name
+suffix of `AXTitle` matched against `Local State`'s names. What it then does with them is a
+proposal, for `PRODUCT.md` to settle (see Consequences): minimize them for "Hide others", close
+them for "Quit others".
 
 Rejected:
 
-- **Stripping quarantine in a `postflight` block**: no Gatekeeper refusal on first open, but
-  every install prints a deprecation warning that blames our tap, and Homebrew will drop the block.
+- **A `postflight` block**: it strips quarantine too, but every install prints a deprecation
+  warning that blames our tap, and Homebrew will drop the block.
+- **Leaving quarantine alone**: nothing for Homebrew to object to, but every new user meets
+  Gatekeeper's refusal and a trip to System Settings for "Open Anyway".
 - **AppleScript for window to profile**: its window class has no profile.
 - **The toolbar's profile button**: it names the profile too, but finding it takes a walk of the
   window's element tree. The title is one attribute read.
@@ -152,12 +171,13 @@ Rejected:
 - Losing the certificate means a new designated requirement. Every user then loses their
   Accessibility and Automation grants on the next update. The `.p12` needs a backup outside
   GitHub.
-- Every new user meets Gatekeeper's refusal once, until notarization (`PRODUCT.md`'s Later).
+- The cask removes what Gatekeeper would check, so a tampered download is caught only by the
+  cask's `sha256` and, for updates, Sparkle's EdDSA signature. Notarization (`PRODUCT.md`'s Later)
+  lets the cask drop the step.
 - `0001`'s Consequences line, "Whether the cask can avoid that, and whether Sparkle can replace a
-  self-signed app cleanly, is unverified", is answered here. The cask can't avoid it for long,
-  and Sparkle can replace the app cleanly.
+  self-signed app cleanly, is unverified", is answered here: the cask avoids it with an install
+  step, and Sparkle replaced the app cleanly.
 - `PRODUCT.md` says "hide others (focus mode)" with "browsers are handled per profile window".
   Proposed change: "browsers are handled per profile window, not per app: other profiles' windows
   are minimized, or closed when quitting others". A Chromium profile can't be hidden on its own.
-- A window open since before a second profile was added has no suffix until its page title
-  changes. Until then, switch behavior misses it. A rename is likely the same, unverified.
+- A window whose title lacks the suffix is missed by switch behavior until its title updates.

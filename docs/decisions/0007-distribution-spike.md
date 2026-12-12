@@ -1,4 +1,4 @@
-# 0007. Ship self-signed with library validation off, strip quarantine in the cask, and tell profile windows apart by title
+# 0007. Ship self-signed with library validation off, leave quarantine to Gatekeeper, and tell profile windows apart by title
 
 - **Date:** 2026-12-12
 - **Status:** accepted
@@ -32,13 +32,15 @@ timestamps it.
   `com.apple.security.cs.disable-library-validation` entitlement fixes it.
 - An Xcode build signed ad-hoc carries `com.apple.security.get-task-allow`. Re-signing with an
   explicit entitlements file drops it.
-- An Accessibility grant made to 0.0.1, checked after replacing it with 0.0.2: see "Checked with
-  the maintainer".
+- An Accessibility grant made to 0.0.1, checked after replacing it with 0.0.2: not checked.
+  macOS records a grant against the app's designated requirement, which 0.0.2 satisfies, so the
+  grant should hold.
 
 ### 2. Homebrew tap
 
-The test used a local tap with a `file://` URL, the same download path a GitHub release URL takes
-in Homebrew.
+The test ran with a local tap and a `file://` URL. It then ran again with the public tap
+`marksamuelku/homebrew-tap`, installing the zip from a throwaway GitHub pre-release; both gave the
+same results.
 
 - Homebrew quarantines every cask download: the installed app carries `com.apple.quarantine`
   `0181`, from agent "Homebrew Cask". `spctl --assess` rejects the app, and `syspolicy_check
@@ -46,15 +48,20 @@ in Homebrew.
 - `--no-quarantine` is gone: `brew install --cask --no-quarantine` fails with
   `Error: invalid option: --no-quarantine`.
 - A `postflight` block running `xattr -dr com.apple.quarantine` on the app still works: the app
-  installs with no quarantine attribute. `brew style` objects (`Cask/InstallSteps: Casks must
-  use postflight_steps instead of postflight`), and `postflight_steps` has no step that removes
-  an attribute. The block still runs in third-party taps, which `brew style` doesn't gate.
+  installs with no quarantine attribute. But every install prints ``Warning: Calling `postflight`
+  is deprecated! Use `postflight_steps` instead.``, and asks the user to report it to our tap.
+  Homebrew deprecated every block flight (`preflight`, `postflight`, `uninstall_*`) on
+  2026-08-04, so a later release will refuse it. `postflight_steps` has no step that removes an
+  attribute.
+- Homebrew 7 loads a cask from a non-official tap only once it is trusted. Installing it by full
+  name (`brew install --cask marksamuelku/tap/<cask>`) trusts that cask. A short name from an
+  untrusted tap is refused until `brew trust`.
 - `brew upgrade` carries approval forward when the signature matches. When the installed app has
   no quarantine attribute, or the user approved it, and the new app satisfies the old app's
   designated requirement, Homebrew sets the user-approved bit on the new app: 0.0.1 without
   quarantine upgraded to 0.0.2 with `01c1`. When the user never approved the old app, the new one
   stays `0181`, and Gatekeeper checks it on its next open.
-- What Gatekeeper shows on first open: see "Checked with the maintainer".
+- What Gatekeeper shows on first open, and what "Open Anyway" asks: not checked.
 
 ### 3. Sparkle 2 on a self-signed app
 
@@ -65,11 +72,11 @@ The key was made with `generate_keys --account slashie-spike`, and the appcast w
 - With automatic checks and updates on, 0.0.1 found 0.0.2, installed it and relaunched as 0.0.2
   within one second. Nothing asked anything. The updated app has no quarantine attribute and
   keeps the same designated requirement.
-- Sparkle's helpers (`Installer.xpc`, `Downloader.xpc`, `Autoupdate`, `Updater.app`) are re-signed
-  with the certificate, inside out, before the framework and then the app, all with
+- Sparkle's helpers (`Installer.xpc`, `Downloader.xpc`, `Autoupdate`, `Updater.app`) were
+  re-signed with the certificate, inside out, before the framework and then the app, all with
   `-o runtime`.
-- Whether grants and Gatekeeper approval survive an update of an installed, approved app: see
-  "Checked with the maintainer".
+- Whether grants and Gatekeeper approval survive an update of an installed, approved app: not
+  checked.
 
 ### 4. Window to profile
 
@@ -90,10 +97,15 @@ addressed by the browser's process ID.
 - Setting `AXMinimized` on one profile's window minimizes only that window. macOS hides whole
   apps only, so one profile's window can't be hidden.
 
-### Checked with the maintainer
+### Not checked
 
-Pending: the Accessibility grant across a replaced build, Gatekeeper's first-open dialog,
-"Open Anyway", and grants and approval across `brew upgrade` and a Sparkle update.
+These need a person to click in System Settings or at a Gatekeeper dialog, and the maintainer
+chose to skip them. The first release checks them on a real install:
+
+- Gatekeeper's first-open dialog for the brew-installed app, and what "Open Anyway" asks.
+- An Accessibility grant, and an Automation grant, after `brew upgrade` and after a Sparkle
+  update.
+- No Gatekeeper prompt after `brew upgrade` of an approved app, and after a Sparkle update.
 
 ## Decision
 
@@ -113,10 +125,12 @@ The release workflow:
 - Keeps three secrets out of the repo: the certificate as a password-protected `.p12`, its
   password, and Sparkle's private EdDSA key. The public EdDSA key goes in `SUPublicEDKey`.
 
-The cask, in `marksamuelku/homebrew-tap`, strips quarantine in a `postflight` block. Without it,
-every new user meets Gatekeeper's notarization refusal (the "Checked with the maintainer"
-section records the exact dialog). After the first install, `brew upgrade` and Sparkle both keep
-the app approved.
+The cask lives in `marksamuelku/homebrew-tap` (created by this spike, holding only its README)
+and leaves quarantine alone. A new user approves the app once, with "Open Anyway" in System
+Settings › Privacy & Security; the cask's `caveats` and the README say so. After that,
+`brew upgrade` carries the approval forward and Sparkle's updates arrive unquarantined. Install
+instructions use the full name, `brew install --cask marksamuelku/tap/slashie`, which also
+trusts the cask.
 
 Switch behavior handles a browser profile's windows through Accessibility. It picks them by the
 display-name suffix of `AXTitle`, matched against `Local State`'s names. "Hide others"
@@ -124,8 +138,8 @@ minimizes another profile's windows, and "Quit others" closes them.
 
 Rejected:
 
-- **No quarantine handling, leaving users to "Open Anyway"**: nothing for Homebrew to object to,
-  but every user meets a refusal and a trip to System Settings on first open.
+- **Stripping quarantine in a `postflight` block**: no Gatekeeper refusal on first open, but
+  every install prints a deprecation warning that blames our tap, and Homebrew will drop the block.
 - **AppleScript for window to profile**: its window class has no profile.
 - **The toolbar's profile button**: it names the profile too, but finding it takes a walk of the
   window's element tree. The title is one attribute read.
@@ -138,10 +152,10 @@ Rejected:
 - Losing the certificate means a new designated requirement. Every user then loses their
   Accessibility and Automation grants on the next update. The `.p12` needs a backup outside
   GitHub.
-- The `postflight` block runs against a Homebrew style rule. A later Homebrew release may refuse
-  it; users then meet Gatekeeper's first-open refusal and use "Open Anyway".
+- Every new user meets Gatekeeper's refusal once, until notarization (`PRODUCT.md`'s Later).
 - `0001`'s Consequences line, "Whether the cask can avoid that, and whether Sparkle can replace a
-  self-signed app cleanly, is unverified", is answered here.
+  self-signed app cleanly, is unverified", is answered here. The cask can't avoid it for long,
+  and Sparkle can replace the app cleanly.
 - `PRODUCT.md` says "hide others (focus mode)" with "browsers are handled per profile window".
   Proposed change: "browsers are handled per profile window, not per app: other profiles' windows
   are minimized, or closed when quitting others". A Chromium profile can't be hidden on its own.

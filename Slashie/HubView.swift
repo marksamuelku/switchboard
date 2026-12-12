@@ -231,7 +231,15 @@ struct OpenToastView: View {
   var body: some View {
     // Inverse surface: the window's text and background colours swapped.
     Label {
-      Text(toast.message)
+      HStack(spacing: 0) {
+        Text(toast.lead)
+          .fixedSize()
+        Text(toast.name)
+          .truncationMode(.middle)
+        Text(toast.counts)
+          .fixedSize()
+      }
+      .lineLimit(1)
     } icon: {
       Image(systemName: toast.failed.isEmpty ? "arrow.up.forward.app" : "exclamationmark.triangle")
     }
@@ -240,6 +248,11 @@ struct OpenToastView: View {
     .padding(.horizontal, 16)
     .padding(.vertical, 12)
     .background(Color(.neutralText), in: .rect(cornerRadius: 6))
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(toast.message))
+    // As wide as the floating panel's toast at most: the check for a covered hub corner only
+    // looks that far left.
+    .frame(maxWidth: FloatingToast.size.width - 48, alignment: .trailing)
     // Keyed on the whole toast, not its text: a second Open of the same workspace keeps this view
     // and its text, and only the toast's id changes. Failures arrive later and change the text.
     .onChange(of: toast, initial: true) {

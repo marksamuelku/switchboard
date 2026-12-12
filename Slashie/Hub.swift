@@ -69,11 +69,17 @@ final class Hub {
     var openingApps: Int { apps.subtracting(failed).count }
     var openingTabs: Int { tabs.subtracting(failed).count }
 
+    /// The whole line, as VoiceOver reads it. The toast lays out its three parts apart, so that
+    /// only the name truncates.
+    var message: AttributedString { AttributedString(lead + name) + counts }
+
+    var lead: String { openingApps + openingTabs == 0 ? "Couldn’t open " : "Opening " }
+
     // The name goes in as plain text: interpolated into a localized string, it is read as Markdown.
     // The isolates keep a right-to-left name from pulling the counts after it into its run. The
     // name's own isolate marks must balance, or they end that run early or carry it past the
     // name: an unmatched closing mark goes, and each initiator left open is closed.
-    var message: AttributedString {
+    var name: String {
       var name = String.UnicodeScalarView()
       var openIsolates = 0
       for scalar in workspace.unicodeScalars {
@@ -85,20 +91,22 @@ final class Hub {
         }
         name.append(scalar)
       }
-      let workspace =
-        "\u{2068}\(String(name))\(String(repeating: "\u{2069}", count: openIsolates + 1))"
+      return "\u{2068}\(String(name))\(String(repeating: "\u{2069}", count: openIsolates + 1))"
+    }
+
+    var counts: AttributedString {
       if openingApps + openingTabs == 0 {
-        return AttributedString("Couldn’t open \(workspace) · ")
+        return AttributedString(" · ")
           + AttributedString(localized: "^[\(failed.count) item](inflect: true) failed")
       }
-      var message =
-        AttributedString("Opening \(workspace) · ")
+      var counts =
+        AttributedString(" · ")
         + AttributedString(
           localized: "^[\(openingApps) app](inflect: true), ^[\(openingTabs) tab](inflect: true)")
       if !failed.isEmpty {
-        message += AttributedString(localized: " · ^[\(failed.count) item](inflect: true) failed")
+        counts += AttributedString(localized: " · ^[\(failed.count) item](inflect: true) failed")
       }
-      return message
+      return counts
     }
   }
 

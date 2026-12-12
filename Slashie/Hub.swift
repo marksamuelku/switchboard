@@ -216,12 +216,14 @@ final class Hub {
       workspace: workspace.name,
       apps: Set(workspace.apps.map(\.item).filter(\.isEnabled).map(\.id)),
       tabs: Set(workspace.tabs.map(\.item).filter(\.isEnabled).map(\.id)))
-    toast.floats = FloatingToast.floats()
+    toast.floats = FloatingToast.floats(panel: floatingToast)
     self.toast = toast
     if toast.floats {
       let floatingToast = floatingToast ?? FloatingToast(hub: self)
       self.floatingToast = floatingToast
       floatingToast.show()
+    } else {
+      floatingToast?.hide()
     }
     // Here, not in a view: with the hub window closed no view is left to dismiss it.
     Task {

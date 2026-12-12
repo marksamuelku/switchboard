@@ -34,8 +34,8 @@ import SwiftUI
   /// The hub window's toast would go unseen: the window is closed, minimised, hidden or on another
   /// Space, its toast corner is off the screen or under the Dock or menu bar, or a window in front
   /// of it overlaps that corner. A window's occlusion state can't tell: it stays visible under
-  /// another app's window of the same size.
-  static func floats() -> Bool {
+  /// another app's window of the same size. `panel` is the one already made, if any.
+  static func floats(panel: FloatingToast?) -> Bool {
     let info =
       CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
       as? [[String: Any]] ?? []
@@ -55,12 +55,16 @@ import SwiftUI
         return CGRect(
           x: $0.visibleFrame.minX, y: top - $0.visibleFrame.maxY, width: $0.visibleFrame.width,
           height: $0.visibleFrame.height)
-      })
+      },
+      panel: panel?.panel.windowNumber)
   }
 
   /// `windows` lists the on-screen windows front to back; `hub` is the hub window's number;
-  /// `screens` are the screens' visible frames. All in CG's coordinates.
-  nonisolated static func floats(hub: Int?, windows: [Window], screens: [CGRect]) -> Bool {
+  /// `screens` are the screens' visible frames. All in CG's coordinates. `panel` is this panel's
+  /// window number: still on screen from the last toast, its clear part would count as a cover.
+  nonisolated static func floats(hub: Int?, windows: [Window], screens: [CGRect], panel: Int?)
+    -> Bool
+  {
     guard let index = windows.firstIndex(where: { $0.number == hub }) else { return true }
     let frame = windows[index].bounds
     // The toast sits 24 pt in from the corner, about 44 pt tall and 250 pt or more wide.
@@ -69,7 +73,9 @@ import SwiftUI
     // The Dock, the menu bar and anything above them draw over every window; the visible frames
     // already leave them out.
     let dock = Int(CGWindowLevelForKey(.dockWindow))
-    return windows[..<index].contains { $0.layer < dock && $0.bounds.intersects(corner) }
+    return windows[..<index].contains {
+      $0.number != panel && $0.layer < dock && $0.bounds.intersects(corner)
+    }
   }
 
   func show() {

@@ -7,18 +7,20 @@ final class Hub {
   /// Changing it saves the typed name of the workspace being left.
   var selection: Workspace.ID? {
     willSet { commitName() }
-    didSet { nameDraft = selectedWorkspace?.name ?? "" }
+    didSet {
+      nameDraft = selectedWorkspace?.name ?? ""
+      refusedName = nil
+    }
   }
   /// The selected workspace's name as typed in the editor. It lives here, not in the editor, so
   /// every action that reads the workspace (duplicate, selecting another) saves it first.
-  var nameDraft: String {
-    didSet { isNameRefused = false }
-  }
-  /// The last save of `nameDraft` was refused. Changing `nameDraft` clears it.
-  var isNameRefused = false
+  var nameDraft: String
+  /// The draft the last save refused, on one line. Its error shows while the draft still reads as
+  /// that name, not until the draft changes: the field writes its text back after a commit on blur.
+  var refusedName: String?
   /// Re-checked against the current list, so the error goes once the clashing workspace does.
   var nameError: Workspace.NameError? {
-    guard isNameRefused,
+    guard refusedName == nameDraft.oneLine,
       case .failure(let error) = Workspace.validatedName(
         nameDraft, excluding: selection, among: store.workspaces)
     else { return nil }
@@ -154,7 +156,7 @@ final class Hub {
     return nil
   }
 
-  /// Saves `nameDraft` to the selected workspace, or sets `isNameRefused` and saves nothing.
+  /// Saves `nameDraft` to the selected workspace, or sets `refusedName` and saves nothing.
   /// Returns false when the name was refused.
   @discardableResult func commitName() -> Bool {
     guard let index = store.workspaces.firstIndex(where: { $0.id == selection }),
@@ -168,8 +170,7 @@ final class Hub {
     case .failure:
       // The field shows only a draft's first line, so the error would seem to refuse that line.
       nameDraft = nameDraft.oneLine
-      // Last: the line above clears it.
-      isNameRefused = true
+      refusedName = nameDraft
       return false
     }
   }
@@ -191,6 +192,7 @@ final class Hub {
 
   func revertName() {
     nameDraft = selectedWorkspace?.name ?? ""
+    refusedName = nil
   }
 
   /// Does nothing while the name field holds a refused name, so the typed text and its error stay.

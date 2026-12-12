@@ -110,6 +110,15 @@ import Testing
 
     #expect(hub.nameDraft == "ACME")
     #expect(hub.nameError == .duplicate)
+
+    // The field writes its text back after a commit on blur.
+    hub.nameDraft = "ACME"
+    #expect(hub.nameError == .duplicate)
+    hub.nameDraft = "\tACME \r\n"
+    #expect(hub.nameError == .duplicate)
+
+    hub.nameDraft = "ACMEx"
+    #expect(hub.nameError == nil)
   }
 
   @Test func `reverting a refused name restores the stored name and lets the selection move`()

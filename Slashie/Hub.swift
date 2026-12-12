@@ -35,6 +35,8 @@ final class Hub {
   var toast: OpenToast?
   /// Made the first time a toast floats.
   @ObservationIgnored private var floatingToast: FloatingToast?
+  /// Whether the toast goes to the floating panel, given the panel already made, if any.
+  private let toastFloats: @MainActor (FloatingToast?) -> Bool
   /// The workspace opened last since launch; the menu bar popover marks it.
   var activeWorkspace: Workspace.ID?
   let hotkeys = GlobalHotkeys()
@@ -60,8 +62,8 @@ final class Hub {
     let apps: Set<Item.ID>
     let tabs: Set<Item.ID>
     var failed: Set<Item.ID> = []
-    /// Shown at the bottom-right of the screen instead of in the hub, whose window wasn't in view
-    /// when the workspace opened.
+    /// Shown at the bottom-right of the screen instead of in the hub, whose toast corner wasn't in
+    /// view when the toast last changed.
     var floats = false
 
     var openingApps: Int { apps.subtracting(failed).count }
@@ -109,8 +111,12 @@ final class Hub {
   /// The menu bar's commands on the selected workspace can run.
   var canEditSelection: Bool { selection != nil && !isPresenting }
 
-  init(store: WorkspaceStore) {
+  init(
+    store: WorkspaceStore,
+    toastFloats: @escaping @MainActor (FloatingToast?) -> Bool = FloatingToast.floats(panel:)
+  ) {
     self.store = store
+    self.toastFloats = toastFloats
     selection = store.workspaces.first?.id
     nameDraft = store.workspaces.first?.name ?? ""
     hotkeys.onPress = { [unowned self] id in
@@ -217,19 +223,11 @@ final class Hub {
       workspace,
       installed: Set(ChromiumBrowser.allCases.filter(\.isInstalled)),
       browsers: ChromiumBrowser.detectInstalled())
-    var toast = OpenToast(
+    let toast = OpenToast(
       workspace: workspace.name,
       apps: Set(workspace.apps.map(\.item).filter(\.isEnabled).map(\.id)),
       tabs: Set(workspace.tabs.map(\.item).filter(\.isEnabled).map(\.id)))
-    toast.floats = FloatingToast.floats(panel: floatingToast)
-    self.toast = toast
-    if toast.floats {
-      let floatingToast = floatingToast ?? FloatingToast(hub: self)
-      self.floatingToast = floatingToast
-      floatingToast.show()
-    } else {
-      floatingToast?.hide()
-    }
+    place(toast)
     // Here, not in a view: with the hub window closed no view is left to dismiss it.
     Task {
       try? await Task.sleep(for: .seconds(3))
@@ -243,7 +241,28 @@ final class Hub {
     openFailures = [:]
     plan.run { item, message in
       self.openFailures[item] = message
-      if self.toast?.id == toast.id { self.toast?.failed.insert(item) }
+      guard var current = self.toast, current.id == toast.id else { return }
+      current.failed.insert(item)
+      self.place(current)
+    }
+  }
+
+  /// Shows `toast` in the hub, or in the floating panel when the hub's toast corner isn't in view.
+  /// Checked on every change, not once: the apps an open brings forward can cover the hub after
+  /// the toast first shows.
+  private func place(_ toast: OpenToast) {
+    let wasFloating = self.toast?.id == toast.id && self.toast?.floats == true
+    var toast = toast
+    toast.floats = toastFloats(floatingToast)
+    self.toast = toast
+    if !toast.floats {
+      floatingToast?.hide()
+    } else if !wasFloating {
+      // Not again while it floats: the panel goes to the main screen, which changes as the opened
+      // apps come forward.
+      let floatingToast = floatingToast ?? FloatingToast(hub: self)
+      self.floatingToast = floatingToast
+      floatingToast.show()
     }
   }
 

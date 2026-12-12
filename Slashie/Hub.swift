@@ -267,7 +267,7 @@ final class Hub {
       // After the toast's fade out of the panel, unless it floats again meanwhile.
       Task {
         try? await Task.sleep(for: .seconds(0.2))
-        if self.toast?.floats != true { floatingToast?.hide() }
+        if self.toast?.floats != true { self.floatingToast?.hide() }
       }
       return
     }

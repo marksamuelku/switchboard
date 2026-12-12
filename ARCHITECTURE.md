@@ -38,9 +38,15 @@ module (Accessibility), a session capture and the quick switcher.
 ## Data
 
 One JSON file at `~/Library/Application Support/Slashie/workspaces.json`, written only by
-the app: an array of workspaces, each with its name, icon and one ordered list of items. An item
-is an app (its bundle, the documents, folders and URLs it opens with, a note) or a tab (title and
-URL), tagged by a `type` field, and can be turned off without being removed. A workspace's
+the app: an array of workspaces, each with its name, icon and an ordered list of launch groups
+(at least one). A group has a name, an optional target display (its UUID from
+`CGDisplayCreateUUIDFromDisplayID` and its name when picked) and its own ordered list of items, so
+an item is in exactly one group (`docs/decisions/0009-items-nested-in-launch-groups.md`). A
+workspace saved before groups has an `items` list and no `groups`: it loads as one group named
+"Main" holding those items, and the next save writes `groups` only. An empty `groups` loads as one
+empty "Main" group, and a target display that can't be read costs only that group its target.
+An item is an app (its bundle, the documents, folders and URLs it opens with, a note) or a tab
+(title and URL), tagged by a `type` field, and can be turned off without being removed. A workspace's
 browser profile is optional (absent in files saved before it existed): the browser's bundle id,
 plus the profile directory for a Chromium browser. A workspace's hotkey is its Carbon key code,
 modifier mask and key name, or `null` once cleared; a workspace saved before hotkeys existed has
@@ -49,8 +55,7 @@ rewritten on every change. A file that can't be read is renamed to
 `workspaces-unreadable-<time>.json` beside it, never overwritten, and the hub says so.
 A test run (the app hosting the tests) uses a temporary file instead, never this one.
 
-Planned in the same file: launch groups, each holding its own items
-(`docs/decisions/0009-items-nested-in-launch-groups.md`), and saved window frames. Planned
+Planned in the same file: saved window frames. Planned
 outside it: app-wide settings (the switch behavior default, the quick switcher's hotkey,
 onboarding done) in `settings.json` beside it
 (`docs/decisions/0008-app-settings-in-their-own-file.md`). The
@@ -85,8 +90,8 @@ activation re-reads the profiles.
 
 Opening a workspace ("Open Workspace" in the editor, or ⌘O): the hub reads the browser
 profiles again and builds a launch plan. Each enabled app whose bundle exists is opened with its
-documents through `NSWorkspace` (a running one is brought forward). The enabled tabs open in one
-new window: a Chromium browser is launched as a new instance with `--profile-directory` and
+documents through `NSWorkspace` (a running one is brought forward). The plan has one tab launch
+per launch group with enabled tabs, all started together, each for one new window: a Chromium browser is launched as a new instance with `--profile-directory` and
 `--new-window`, which hands them to the running browser; Safari gets an Apple Events script
 (`docs/decisions/0005-opening-tabs-in-a-profile.md`). An item that can't open (app gone,
 browser not installed, profile gone or unconfirmable, Automation refused) is marked with the

@@ -151,25 +151,37 @@ struct WorkspaceTests {
         kind: .tab(TabItem(title: "\($0)", url: try #require(URL(string: "https://e.com/\($0)")))))
     }
     var workspace = Workspace(
-      name: "Acme", icon: "briefcase", items: [tabs[0], app, tabs[1], tabs[2]])
+      name: "Acme", icon: "briefcase",
+      groups: [LaunchGroup(items: [tabs[0], app, tabs[1], tabs[2]])])
 
     workspace.moveTabs(fromOffsets: [2], toOffset: 0)
 
     #expect(workspace.items.map(\.id) == [tabs[2].id, app.id, tabs[0].id, tabs[1].id])
   }
 
-  @Test func `a duplicate gets fresh ids and a free name`() {
-    let item = Item(
+  @Test func `a duplicate gets fresh ids and a free name`() throws {
+    let notes = Item(
       kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes")))
-    let original = Workspace(name: "Acme", icon: "briefcase", items: [item])
+    let board = Item(
+      kind: .tab(TabItem(title: "Board", url: try #require(URL(string: "https://e.com/board")))))
+    let studio = TargetDisplay(id: UUID(), name: "Studio Display")
+    let original = Workspace(
+      name: "Acme", icon: "briefcase",
+      groups: [
+        LaunchGroup(items: [notes, board]),
+        LaunchGroup(name: "Morning", display: studio, items: [board]),
+      ])
     let taken = Workspace(name: "acme copy", icon: "house")
 
     let copy = original.duplicated(among: [original, taken])
 
     #expect(copy.name == "Acme copy 2")
     #expect(copy.id != original.id)
-    #expect(copy.items.first?.id != item.id)
-    #expect(copy.items.first?.kind == item.kind)
+    #expect(copy.groups.map(\.name) == ["Main", "Morning"])
+    #expect(copy.groups.map(\.display) == [nil, studio])
+    #expect(Set(copy.groups.map(\.id)).isDisjoint(with: original.groups.map(\.id)))
+    #expect(copy.items.map(\.kind) == original.items.map(\.kind))
+    #expect(Set(copy.items.map(\.id)).isDisjoint(with: original.items.map(\.id)))
   }
 
   @Test func `a duplicate of a copy numbers the copy`() {
@@ -197,5 +209,90 @@ struct WorkspaceTests {
     let existing = others.map { Workspace(name: $0, icon: "briefcase") } + [workspace]
 
     #expect(workspace.duplicated(among: existing).name == expected)
+  }
+
+  @Test func `apps and tabs list every group's, in group order`() throws {
+    let notes = Item(
+      kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes")))
+    let slack = Item(
+      kind: .app(AppItem(url: URL(filePath: "/Applications/Slack.app"), name: "Slack")))
+    let one = Item(
+      kind: .tab(TabItem(title: "1", url: try #require(URL(string: "https://e.com/1")))))
+    let two = Item(
+      kind: .tab(TabItem(title: "2", url: try #require(URL(string: "https://e.com/2")))))
+    let workspace = Workspace(
+      name: "Acme", icon: "briefcase",
+      groups: [
+        LaunchGroup(items: [one, notes]), LaunchGroup(name: "Morning", items: [slack, two]),
+      ])
+
+    #expect(workspace.apps.map(\.item.id) == [notes.id, slack.id])
+    #expect(workspace.tabs.map(\.item.id) == [one.id, two.id])
+  }
+
+  @Test func `a workspace saved before groups loads as one Main group and saves groups only`()
+    throws
+  {
+    let items = [
+      Item(kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes"))),
+      Item(kind: .tab(TabItem(title: "Board", url: try #require(URL(string: "https://e.com/b"))))),
+    ]
+    let saved = String(decoding: try JSONEncoder().encode(items), as: UTF8.self)
+
+    let workspace = try #require(
+      Workspace.decodeFile(
+        Data(
+          #"[{"id": "\#(UUID())", "name": "Acme", "icon": "briefcase", "items": \#(saved)}]"#.utf8)
+      ).first)
+
+    #expect(workspace.groups.map(\.name) == ["Main"])
+    #expect(workspace.groups.first?.items == items)
+    #expect(workspace.groups.first?.display == nil)
+    let encoded = try #require(
+      JSONSerialization.jsonObject(with: JSONEncoder().encode(workspace)) as? [String: Any])
+    #expect(encoded["items"] == nil)
+    #expect(encoded["groups"] != nil)
+  }
+
+  @Test(arguments: [
+    (#"[{"id": "\#(UUID())", "name": "Morning", "items": []}]"#, "Morning"),
+    ("[]", "Main"),
+  ])
+  func `saved groups win over saved items, and no groups load as an empty Main`(
+    groups: String, name: String
+  ) throws {
+    let item = String(
+      decoding: try JSONEncoder().encode(
+        Item(kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes")))),
+      as: UTF8.self)
+
+    let workspace = try #require(
+      Workspace.decodeFile(
+        Data(
+          #"[{"id": "\#(UUID())", "name": "Acme", "icon": "briefcase", "items": [\#(item)], "groups": \#(groups)}]"#
+            .utf8)
+      ).first)
+
+    #expect(workspace.groups.map(\.name) == [name])
+    #expect(workspace.items.isEmpty)
+  }
+
+  @Test func `a group whose display can't be read keeps its items and loses only its target`()
+    throws
+  {
+    let item = Item(
+      kind: .app(AppItem(url: URL(filePath: "/Applications/Notes.app"), name: "Notes")))
+    let saved = String(decoding: try JSONEncoder().encode(item), as: UTF8.self)
+
+    let workspace = try #require(
+      Workspace.decodeFile(
+        Data(
+          #"[{"id": "\#(UUID())", "name": "Acme", "icon": "briefcase", "groups": [{"id": "\#(UUID())", "name": "Morning", "display": {"id": "not a uuid"}, "items": [\#(saved)]}]}]"#
+            .utf8)
+      ).first)
+
+    #expect(workspace.groups.map(\.name) == ["Morning"])
+    #expect(workspace.groups.first?.display == nil)
+    #expect(workspace.items == [item])
   }
 }

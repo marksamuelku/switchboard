@@ -13,12 +13,18 @@ import Testing
     let tab = TabItem(title: "Board", url: try #require(URL(string: "https://example.com/board")))
     store.workspaces.append(
       Workspace(
-        name: "Acme", icon: "briefcase", items: [Item(kind: .app(slack)), Item(kind: .tab(tab))],
+        name: "Acme", icon: "briefcase",
+        groups: [
+          LaunchGroup(items: [Item(kind: .app(slack))]),
+          LaunchGroup(
+            name: "Morning", display: TargetDisplay(id: UUID(), name: "Studio Display"),
+            items: [Item(kind: .tab(tab))]),
+        ],
         browserProfile: .chromium(.brave, profileDirectory: "Profile 2"),
         hotkey: Hotkey(keyCode: 40, modifiers: 256, key: "K")))
     store.workspaces.append(Workspace(name: "Globex", icon: "house", browserProfile: .safari))
-    store.workspaces[0].items[0].isEnabled = false
-    store.workspaces[0].items[0].kind = .app(
+    store.workspaces[0].groups[0].items[0].isEnabled = false
+    store.workspaces[0].groups[0].items[0].kind = .app(
       AppItem(
         url: slack.url, name: "Slack", opens: [URL(filePath: "/tmp/Ledger.xlsx")], note: "#ops"))
 

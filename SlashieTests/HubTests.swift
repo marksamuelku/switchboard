@@ -259,7 +259,7 @@ import Testing
       })
     opened = hub
     let gone = Item(kind: .app(AppItem(url: URL(filePath: "/nowhere/Gone.app"), name: "Gone")))
-    hub.add(Workspace(name: "Acme", icon: "briefcase", items: [gone]))
+    hub.add(Workspace(name: "Acme", icon: "briefcase", groups: [LaunchGroup(items: [gone])]))
 
     hub.open(try #require(hub.selectedWorkspace))
 

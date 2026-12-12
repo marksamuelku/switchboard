@@ -75,7 +75,10 @@ struct NewWorkspaceSheet: View {
   private func create() {
     switch Workspace.validatedName(name, excluding: nil, among: hub.store.workspaces) {
     case .success(let name):
-      hub.add(Workspace(name: name, icon: icon, items: apps.map { Item(kind: .app($0)) }))
+      hub.add(
+        Workspace(
+          name: name, icon: icon,
+          groups: [LaunchGroup(items: apps.map { Item(kind: .app($0)) })]))
       dismiss()
     case .failure(let error):
       // The field shows only a name's first line, so the error would seem to refuse that line.

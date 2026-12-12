@@ -216,11 +216,7 @@ final class Hub {
       workspace: workspace.name,
       apps: Set(workspace.apps.map(\.item).filter(\.isEnabled).map(\.id)),
       tabs: Set(workspace.tabs.map(\.item).filter(\.isEnabled).map(\.id)))
-    // Closed, minimised, hidden, on another Space or covered by other windows: a toast in it would
-    // go unseen.
-    toast.floats =
-      NSApp.windows.first { $0.identifier?.rawValue == "hub" }?.occlusionState.contains(.visible)
-      != true
+    toast.floats = FloatingToast.floats()
     self.toast = toast
     if toast.floats {
       let floatingToast = floatingToast ?? FloatingToast(hub: self)

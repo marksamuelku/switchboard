@@ -24,6 +24,43 @@ import SwiftUI
     panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
   }
 
+  /// An on-screen window, bounds in CG's coordinates (from the primary screen's top-left corner).
+  struct Window {
+    let number: Int
+    let layer: Int
+    let bounds: CGRect
+  }
+
+  /// The hub window's toast would go unseen: the window is closed, minimised, hidden or on another
+  /// Space, or a window in front of it overlaps the corner the toast shows in. A window's occlusion
+  /// state can't tell: it stays visible under another app's window of the same size.
+  static func floats() -> Bool {
+    let info =
+      CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+      as? [[String: Any]] ?? []
+    return floats(
+      hub: NSApp.windows.first { $0.identifier?.rawValue == "hub" }?.windowNumber,
+      windows: info.compactMap {
+        guard let number = $0[kCGWindowNumber as String] as? Int,
+          let layer = $0[kCGWindowLayer as String] as? Int,
+          let bounds = $0[kCGWindowBounds as String] as? NSDictionary,
+          let rect = CGRect(dictionaryRepresentation: bounds)
+        else { return nil }
+        return Window(number: number, layer: layer, bounds: rect)
+      })
+  }
+
+  /// `windows` lists the on-screen windows front to back; `hub` is the hub window's number.
+  nonisolated static func floats(hub: Int?, windows: [Window]) -> Bool {
+    guard let index = windows.firstIndex(where: { $0.number == hub }) else { return true }
+    let frame = windows[index].bounds
+    // The toast sits 24 pt in from the corner, about 44 pt tall and 250 pt or more wide.
+    let corner = CGRect(x: frame.maxX - 320, y: frame.maxY - 96, width: 320, height: 96)
+    // The Dock, the menu bar and anything above them draw over every window.
+    let dock = Int(CGWindowLevelForKey(.dockWindow))
+    return windows[..<index].contains { $0.layer < dock && $0.bounds.intersects(corner) }
+  }
+
   func show() {
     guard let screen = NSScreen.main else { return }
     panel.setFrameOrigin(

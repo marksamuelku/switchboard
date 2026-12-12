@@ -3,14 +3,75 @@ import Testing
 
 @testable import Slashie
 
-@MainActor @Test func `the open toast is no wider than the floating panel's toast`() {
-  let toast = Hub.OpenToast(
-    workspace: "Quarterly planning for the platform migration team, phase two", apps: [UUID()],
-    tabs: [UUID()], failed: [])
+private let longName =
+  "Quarterly planning for the platform migration team, phase two, with the design and research leads"
 
-  let size = NSHostingController(rootView: OpenToastView(toast: toast))
-    .sizeThatFits(in: CGSize(width: 1000, height: 600))
+@MainActor @Test func `the open toast draws one line no wider than the floating panel's toast`()
+  throws
+{
+  let ink = try #require(try Canvas(workspace: longName).ink)
 
-  #expect(size.width <= 512)
-  #expect(size.height < 60)
+  #expect(ink.width <= 512)
+  #expect(try ink.height == #require(try Canvas(workspace: "Docs").ink).height)
+}
+
+@MainActor @Test func `the open toast keeps its counts whole when it truncates the name`() throws {
+  let docs = try Canvas(workspace: "Docs")
+  // Names ending in different letters share the padding and the counts; different counts share
+  // only the padding.
+  let counts = docs.trailingColumnsShared(with: try Canvas(workspace: "Mail"))
+  let padding = docs.trailingColumnsShared(with: try Canvas(workspace: "Docs", tabs: 2))
+  #expect(counts > padding)
+
+  #expect(try Canvas(workspace: longName).trailingColumnsShared(with: docs) >= counts)
+}
+
+/// The toast as drawn, trailing-aligned in a canvas wider than any toast: a line that overflows
+/// the toast's frame still lands on the canvas, where the frame's reported size would hide it.
+private struct Canvas {
+  let width: Int
+  let height: Int
+  let pixels: [UInt32]
+
+  @MainActor init(workspace: String, tabs: Int = 1) throws {
+    let toast = Hub.OpenToast(
+      workspace: workspace, apps: [UUID()], tabs: Set((0..<tabs).map { _ in UUID() }), failed: [])
+    let image = try #require(
+      ImageRenderer(
+        content: OpenToastView(toast: toast).frame(width: 1200, height: 120, alignment: .trailing)
+      ).cgImage)
+    var pixels = [UInt32](repeating: 0, count: image.width * image.height)
+    try pixels.withUnsafeMutableBytes { buffer in
+      let context = try #require(
+        CGContext(
+          data: buffer.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8,
+          bytesPerRow: image.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+      context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    }
+    width = image.width
+    height = image.height
+    self.pixels = pixels
+  }
+
+  /// The size of everything drawn, in points (the renderer draws at 1×); nil when nothing is.
+  var ink: CGSize? {
+    let inked = pixels.indices.filter { pixels[$0] != 0 }
+    guard let first = inked.first, let last = inked.last else { return nil }
+    let columns = inked.map { $0 % width }
+    return CGSize(
+      width: columns.max()! - columns.min()! + 1, height: last / width - first / width + 1)
+  }
+
+  func trailingColumnsShared(with other: Canvas) -> Int {
+    (0..<width).reversed().prefix { x in
+      (0..<height).allSatisfy { y in
+        let (a, b) = (pixels[y * width + x], other.pixels[y * width + x])
+        // Two renders of the same toast differ by a level of antialiasing here and there.
+        return (0..<4).allSatisfy {
+          abs(Int(a >> ($0 * 8) & 0xff) - Int(b >> ($0 * 8) & 0xff)) <= 8
+        }
+      }
+    }.count
+  }
 }

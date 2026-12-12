@@ -24,7 +24,7 @@ Mockup: `docs/design/mockups/capture-session.html`. Builds on `launch-groups.md`
 
 ## How tabs are read (unverified)
 
-Record 0007 (PR #93) found that a Chromium window's Accessibility title ends with its profile's
+Record 0007 found that a Chromium window's Accessibility title ends with its profile's
 display name, and that the browsers' AppleScript `window` class has no profile property. So no one
 source gives a window's tabs and its profile:
 

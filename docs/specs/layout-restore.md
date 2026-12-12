@@ -120,9 +120,10 @@ visible frames. It returns the frame to set, or nothing.
   each app's front window" is under What it won't do).
 - An app that is already running with its window on the right display at the right frame is set
   anyway; setting the same frame is harmless.
-- A group's tabs window: the browser's window list is read right before that group's own launch
-  (groups' tab windows launch one after another, `launch-groups.md`), and the new window is the one
-  that wasn't in it, looked for for up to 10 s. When none appears, or more than one does (a browser
+- A group's tabs window: the browser's window list is read right before that group's own launch,
+  and the new window is the one that wasn't in it, looked for for up to 10 s. The next group's
+  launch waits until this window shows or the 10 s run out (`launch-groups.md`), so one group's
+  window is never taken for another's. When none appears, or more than one does (a browser
   restoring its last session), nothing is moved.
 - Save Window Layout on a workspace whose browser is one of its apps saves that browser's front
   window like any app's.

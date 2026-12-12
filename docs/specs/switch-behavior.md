@@ -3,14 +3,15 @@
 Covers `PRODUCT.md`: "Handles the workspace being left, by one setting, "When opening a
 workspace": keep others open (default), hide others (focus mode) or quit others (a normal quit,
 never forced). A global default with a per-workspace override. Apps in both workspaces are left
-alone; browsers are handled per profile window, not per app." Also the Settings line's "the "When
+alone; browsers are handled per profile window, not per app: hiding minimizes other profiles'
+windows, and quitting closes them." Also the Settings line's "the "When
 opening a workspace" default".
 
 Who "others" are (maintainer, 2026-12-12, in #114's session): the apps and profile windows of
 every other workspace, as the glossary's Focus mode says ("Hiding the apps of other workspaces"),
 not only the workspace being left. Launch Group never applies switch behavior.
 
-Decision on PR #93, record 0007 (on PR #93 until it merges): "Hide others" minimizes the other
+Decision on PR #93, record 0007: "Hide others" minimizes the other
 profiles' windows; "Quit others" closes them. A profile's windows are found through Accessibility
 by the profile-name suffix of the window title.
 

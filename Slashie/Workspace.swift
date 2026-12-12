@@ -132,7 +132,8 @@ struct TabItem: Codable, Hashable {
   var url: URL
 
   /// The title on one line, each run of line breaks and the spaces or tabs around it made one
-  /// space, so the tab row shows all of it; the site's address when nothing but whitespace is left.
+  /// space, so the tab row shows all of it. When nothing but whitespace is left, the site's address
+  /// without its scheme, http or https: the row's address line already shows the scheme.
   static func validatedTitle(_ text: String, for url: URL) -> String {
     // Split and trim, not a regex: a regex retries from every space in a long run (quadratic),
     // and it matches a space with a combining mark as one space, which drops the mark.
@@ -140,7 +141,8 @@ struct TabItem: Codable, Hashable {
       .map { $0.trimmingCharacters(in: .whitespaces) }
       .filter { !$0.isEmpty }
       .joined(separator: " ")
-    return title.isEmpty ? url.displayName : title
+    return title.isEmpty
+      ? url.displayAddress.replacing(/^https?:\/\//.ignoresCase(), with: "") : title
   }
 
   /// An http(s) URL with a host; a bare `example.com/path` gets `https://`. A one-word host

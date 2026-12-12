@@ -36,7 +36,8 @@ or a quick switcher.
 - Handles the workspace being left, by one setting, "When opening a workspace": keep others
   open (default), hide others (focus mode) or quit others (a normal quit, never forced). A
   global default with a per-workspace override. Apps in both workspaces are left alone;
-  browsers are handled per profile window, not per app.
+  browsers are handled per profile window, not per app: hiding minimizes other profiles'
+  windows, and quitting closes them.
 - Captures the current session: running apps, their front window frames, and the tabs of each
   Chromium profile window, saved into a new or an existing workspace after the user picks what
   to keep.

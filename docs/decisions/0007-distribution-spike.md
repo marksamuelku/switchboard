@@ -149,9 +149,8 @@ updates arrive unquarantined. Install instructions use the full name,
 `brew install --cask marksamuelku/tap/slashie`, which also trusts the cask.
 
 Switch behavior finds a browser profile's windows through Accessibility, by the display-name
-suffix of `AXTitle` matched against `Local State`'s names. What it then does with them is a
-proposal, for `PRODUCT.md` to settle (see Consequences): minimize them for "Hide others", close
-them for "Quit others".
+suffix of `AXTitle` matched against `Local State`'s names. "Hide others" minimizes other
+profiles' windows, and "Quit others" closes them: a Chromium profile can't be hidden on its own.
 
 Rejected:
 
@@ -177,7 +176,6 @@ Rejected:
 - `0001`'s Consequences line, "Whether the cask can avoid that, and whether Sparkle can replace a
   self-signed app cleanly, is unverified", is answered here: the cask avoids it with an install
   step, and Sparkle replaced the app cleanly.
-- `PRODUCT.md` says "hide others (focus mode)" with "browsers are handled per profile window".
-  Proposed change: "browsers are handled per profile window, not per app: other profiles' windows
-  are minimized, or closed when quitting others". A Chromium profile can't be hidden on its own.
+- `PRODUCT.md`'s switch behavior now says what "per profile window" means: hiding minimizes
+  other profiles' windows, and quitting closes them.
 - A window whose title lacks the suffix is missed by switch behavior until its title updates.
